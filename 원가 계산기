@@ -1,0 +1,1254 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>철판·브라켓 원가 견적 계산기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.65;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen antialiased selection:bg-blue-600 selection:text-white">
+  <!-- 상단 헤더 -->
+  <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-30 border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-600 font-extrabold text-sm shadow">FE</span>
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">철판·브라켓 원가 견적 계산기</h1>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">SS275 · SS400 · 포스맥 · STS304 중량, 원자재 소요량, 가공비 &amp; 마진율별 견적</p>
+        </div>
+
+        <div class="flex lg:hidden items-center gap-2">
+          <button type="button" id="btnResetDefaultsMobile" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition">초기화</button>
+          <button type="button" id="btnCopyQuoteMobile" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white transition">견적복사</button>
+        </div>
+      </div>
+
+      <!-- API 키 입력 바 & 액션 버튼 -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <div class="flex items-center bg-slate-800 rounded-xl border border-slate-700 px-3 py-1.5 gap-2 flex-1 sm:min-w-[330px]">
+          <span class="text-[11px] font-bold text-blue-300 shrink-0">Gemini API</span>
+          <input
+            id="geminiApiKey"
+            type="password"
+            autocomplete="off"
+            placeholder="AIza... 또는 AQ... 키 입력 (자동저장)"
+            class="bg-transparent text-xs text-white placeholder-slate-400 focus:outline-none w-full"
+          />
+          <button type="button" id="btnToggleKey" class="text-[11px] font-semibold text-slate-300 hover:text-white px-1.5 py-0.5 rounded bg-slate-700/80 shrink-0">표시</button>
+          <span id="apiStatusBadge" class="text-[11px] font-semibold px-2 py-1 rounded-md bg-slate-200 text-slate-600 shrink-0">API 미설정</span>
+          <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-emerald-300 hover:text-emerald-200 underline shrink-0">무료키 발급↗</a>
+        </div>
+
+        <div class="hidden lg:flex items-center gap-2">
+          <button type="button" id="btnResetDefaults" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition shrink-0">단가 초기화</button>
+          <button type="button" id="btnCopyQuote" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white shadow transition shrink-0">견적 요약 복사</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 알림 토스트 -->
+  <div id="toastBox" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-2.5 max-w-sm">
+    <span id="toastIcon" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+    <span id="toastText" class="text-xs font-semibold leading-snug"></span>
+  </div>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- 1. 도면 이미지 업로드 & AI 자동 판독 영역 -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center">1</span>
+            도면 이미지 등록 및 AI 치수 판독
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">CAD 캡처 화면이나 도면 이미지를 드래그·업로드하거나 <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-[10px]">Ctrl+V</kbd>로 붙여넣으세요.</p>
+        </div>
+        <span class="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200/70 self-start sm:self-auto">
+          API 키 없이도 아래 2·3번 수동 입력으로 즉시 계산 가능
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <!-- 도면 이미지 드롭존 & 미리보기 -->
+        <div class="lg:col-span-7 flex flex-col">
+          <input id="fileInput" type="file" accept="image/*" class="hidden" />
+          <div
+            id="dropZone"
+            class="flex-1 min-h-[220px] rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-400 bg-slate-50/80 transition flex flex-col items-center justify-center p-4 cursor-pointer relative overflow-hidden"
+          >
+            <div id="uploadPlaceholder" class="text-center space-y-2 py-4">
+              <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <p class="text-sm font-bold text-slate-700">여기를 클릭하거나 도면 이미지를 끌어다 놓으세요</p>
+              <p class="text-xs text-slate-400">PNG, JPG, WEBP 지원 · 화면 캡처 후 붙여넣기(Ctrl+V) 가능</p>
+            </div>
+
+            <div id="previewContainer" class="hidden w-full h-full flex flex-col items-center justify-center gap-3">
+              <img id="drawingPreview" src="" alt="업로드된 도면 미리보기" class="max-h-60 w-auto object-contain rounded-lg border border-slate-200 bg-white shadow-sm" />
+              <div class="flex items-center gap-2">
+                <button type="button" id="btnChangeImage" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 border border-slate-300 shadow-sm transition">이미지 변경</button>
+                <button type="button" id="btnClearImage" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-600 border border-rose-200 transition">삭제</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI 분석 실행 및 판독 결과 요약 -->
+        <div class="lg:col-span-5 flex flex-col justify-between bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700">AI 도면 자동 판독</span>
+              <span id="aiModelBadge" class="text-[11px] font-semibold text-slate-500">gemini-3-flash-preview</span>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              이미지를 올린 뒤 아래 버튼을 누르면 외곽 치수, 단공/장공, 절곡·용접 정보를 추출해 입력칸에 채워줍니다.
+            </p>
+            <button
+              type="button"
+              id="btnAnalyzeImage"
+              class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:bg-slate-300 disabled:text-slate-500 text-white text-xs sm:text-sm font-bold shadow transition flex items-center justify-center gap-2"
+            >
+              <span>도면 AI 치수 판독하기</span>
+            </button>
+          </div>
+
+          <div id="aiStatusBox" class="hidden rounded-lg px-3 py-2 text-xs font-medium leading-relaxed border"></div>
+
+          <div id="aiSummaryBox" class="bg-white rounded-lg border border-slate-200/90 p-3 text-xs text-slate-600 space-y-1">
+            <div class="font-bold text-slate-700">판독 메모</div>
+            <div id="aiSummaryText" class="text-slate-500">아직 판독된 도면이 없습니다. 이미지를 올리고 판독을 실행하거나 직접 치수를 입력하세요.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 형상 · 치수 · 홀(단공/장공) · 가공 공정 입력 -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-6 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center">2</span>
+            제품 치수 · 단공/장공 · 가공 공정 설정
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">모든 길이는 <strong class="text-slate-700">mm</strong> 기준입니다. 값을 바꾸면 중량과 원가·견적이 즉시 계산됩니다.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="orderQty" class="text-xs font-bold text-slate-700">견적 수량 (개):</label>
+          <input id="orderQty" type="number" min="1" step="1" value="100" class="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold text-right focus:outline-none focus:border-blue-500" />
+        </div>
+      </div>
+
+      <!-- 재질 · 두께 · 형상 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+          <label for="materialSelect" class="block text-xs font-bold text-slate-700 mb-1">재질 (비중 7.85)</label>
+          <select id="materialSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:border-blue-500">
+            <option value="SS275">SS275 (일반구조용)</option>
+            <option value="SS400">SS400 (일반구조용)</option>
+            <option value="POSMAC">포스맥 (PosMAC)</option>
+            <option value="STS304">STS304 (스테인리스)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="thicknessSelect" class="block text-xs font-bold text-slate-700 mb-1">두께 (T, mm)</label>
+          <select id="thicknessSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:border-blue-500"></select>
+        </div>
+
+        <div>
+          <label for="shapeSelect" class="block text-xs font-bold text-slate-700 mb-1">외곽 형상</label>
+          <select id="shapeSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:border-blue-500">
+            <option value="rect">직사각형 플레이트</option>
+            <option value="trapezoid">직각사다리꼴 플레이트</option>
+            <option value="circle">원형 디스크</option>
+            <option value="custom_area">정미 면적 직접입력 (mm²)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="lossRate" class="block text-xs font-bold text-slate-700 mb-1">원자재 로스율 (%)</label>
+          <input id="lossRate" type="number" min="0" max="90" step="1" value="15" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+        </div>
+      </div>
+
+      <!-- 외곽 치수 입력 영역 -->
+      <div id="dimRectGroup" class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+        <div>
+          <label for="rectWidth" class="block text-xs font-bold text-slate-700 mb-1">가로 길이 W (mm)</label>
+          <input id="rectWidth" type="number" min="1" step="0.1" value="230" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <label for="rectHeight" class="block text-xs font-bold text-slate-700 mb-1">세로 길이 H (mm)</label>
+          <input id="rectHeight" type="number" min="1" step="0.1" value="150" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+        </div>
+      </div>
+
+      <div id="dimTrapGroup" class="hidden grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+        <div>
+          <label for="trapBase" class="block text-xs font-bold text-slate-700 mb-1">밑변 / 폭 (mm)</label>
+          <input id="trapBase" type="number" min="1" step="0.1" value="200" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <label for="trapH1" class="block text-xs font-bold text-slate-700 mb-1">좌측 높이 H1 (mm)</label>
+          <input id="trapH1" type="number" min="1" step="0.1" value="368" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <label for="trapH2" class="block text-xs font-bold text-slate-700 mb-1">우측 높이 H2 (mm)</label>
+          <input id="trapH2" type="number" min="1" step="0.1" value="403" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+        </div>
+      </div>
+
+      <div id="dimCircleGroup" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+        <div class="max-w-sm">
+          <label for="circleDia" class="block text-xs font-bold text-slate-700 mb-1">원형 지름 Ø (mm)</label>
+          <input id="circleDia" type="number" min="1" step="0.1" value="18" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+        </div>
+      </div>
+
+      <div id="dimCustomGroup" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+        <div class="max-w-sm">
+          <label for="customAreaMm2" class="block text-xs font-bold text-slate-700 mb-1">정미 단면적 (mm², 홀 제외 후)</label>
+          <input id="customAreaMm2" type="number" min="1" step="1" value="32977" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+        </div>
+      </div>
+
+      <!-- 단공(원형 홀) 2종 & 장공(슬롯 홀) 2종 입력 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- 단공(원형 홀) 2칸 -->
+        <div class="bg-slate-50/90 rounded-xl border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">단공 (원형 홀 · 최대 2종)</h3>
+            <span class="text-[11px] text-slate-500">개수 + 지름 Ø (mm)</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="holeRound1Count" class="block text-[11px] font-bold text-slate-600 mb-1">단공 #1 개수</label>
+              <input id="holeRound1Count" type="number" min="0" step="1" value="0" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label for="holeRound1Dia" class="block text-[11px] font-bold text-slate-600 mb-1">단공 #1 지름 Ø (mm)</label>
+              <input id="holeRound1Dia" type="number" min="0" step="0.1" value="14" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="holeRound2Count" class="block text-[11px] font-bold text-slate-600 mb-1">단공 #2 개수</label>
+              <input id="holeRound2Count" type="number" min="0" step="1" value="0" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label for="holeRound2Dia" class="block text-[11px] font-bold text-slate-600 mb-1">단공 #2 지름 Ø (mm)</label>
+              <input id="holeRound2Dia" type="number" min="0" step="0.1" value="0" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 장공(슬롯 홀) 2칸 -->
+        <div class="bg-slate-50/90 rounded-xl border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">장공 (슬롯 홀 · 최대 2종)</h3>
+            <span class="text-[11px] text-slate-500">개수 + 폭 × 길이 (mm)</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label for="holeSlot1Count" class="block text-[11px] font-bold text-slate-600 mb-1">장공 #1 개수</label>
+              <input id="holeSlot1Count" type="number" min="0" step="1" value="2" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label for="holeSlot1Width" class="block text-[11px] font-bold text-slate-600 mb-1">장공 #1 폭 (mm)</label>
+              <input id="holeSlot1Width" type="number" min="0" step="0.1" value="9" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label for="holeSlot1Len" class="block text-[11px] font-bold text-slate-600 mb-1">장공 #1 길이 (mm)</label>
+              <input id="holeSlot1Len" type="number" min="0" step="0.1" value="50" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label for="holeSlot2Count" class="block text-[11px] font-bold text-slate-600 mb-1">장공 #2 개수</label>
+              <input id="holeSlot2Count" type="number" min="0" step="1" value="1" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label for="holeSlot2Width" class="block text-[11px] font-bold text-slate-600 mb-1">장공 #2 폭 (mm)</label>
+              <input id="holeSlot2Width" type="number" min="0" step="0.1" value="14" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label for="holeSlot2Len" class="block text-[11px] font-bold text-slate-600 mb-1">장공 #2 길이 (mm)</label>
+              <input id="holeSlot2Len" type="number" min="0" step="0.1" value="50" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 절곡 · 용접 · 도금 공정 입력 -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+        <div>
+          <label for="bendCount" class="block text-xs font-bold text-slate-700 mb-1">절곡 횟수 (회)</label>
+          <input id="bendCount" type="number" min="0" step="1" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <div>
+          <label for="weldLengthMm" class="block text-xs font-bold text-slate-700 mb-1">용접 길이 (mm)</label>
+          <input id="weldLengthMm" type="number" min="0" step="1" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-right focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <div>
+          <label for="platingType" class="block text-xs font-bold text-slate-700 mb-1">후처리 / 도금</label>
+          <select id="platingType" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:outline-none focus:border-blue-500">
+            <option value="none">없음 (원판 그대로)</option>
+            <option value="hot_dip">용융아연도금</option>
+            <option value="electro_zinc">전기아연도금</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 원가 및 마진율(10% / 15% / 20%)별 견적 결과 -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-6 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center">3</span>
+            중량 및 원가 / 마진율별 견적 결과
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">1개당 중량과 공정별 원가 구성, 마진율 10%·15%·20% 적용 단가 및 총액입니다.</p>
+        </div>
+        <div id="weightSummaryBadge" class="text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
+          정미 0.00kg · 투입 0.00kg
+        </div>
+      </div>
+
+      <!-- 공정별 1개 원가 구성 바 -->
+      <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span class="text-xs font-bold text-slate-300">1개당 공정별 제조 원가 구성</span>
+          <span id="unitCostTotalHighlight" class="text-lg font-extrabold text-amber-300">원가 0원 / 개</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+          <div class="bg-slate-800/90 rounded-xl p-3 border border-slate-700/70">
+            <div class="text-slate-400 mb-1">원자재비</div>
+            <div id="costMaterial" class="text-sm font-extrabold text-white">0원</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-xl p-3 border border-slate-700/70">
+            <div class="text-slate-400 mb-1">레이저 가공비</div>
+            <div id="costLaser" class="text-sm font-extrabold text-white">0원</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-xl p-3 border border-slate-700/70">
+            <div class="text-slate-400 mb-1">절곡비</div>
+            <div id="costBend" class="text-sm font-extrabold text-white">0원</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-xl p-3 border border-slate-700/70">
+            <div class="text-slate-400 mb-1">용접비</div>
+            <div id="costWeld" class="text-sm font-extrabold text-white">0원</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-xl p-3 border border-slate-700/70 col-span-2 sm:col-span-1">
+            <div class="text-slate-400 mb-1">도금비</div>
+            <div id="costPlating" class="text-sm font-extrabold text-white">0원</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4분할 카드: 원가 / 마진 10% / 마진 15% / 마진 20% -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <!-- 원가 -->
+        <div class="rounded-2xl border-2 border-slate-300 bg-slate-50/70 p-4 flex flex-col justify-between space-y-3">
+          <div>
+            <span class="inline-block text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-slate-800 text-white">원가 (마진 0%)</span>
+            <div id="unitPriceBase" class="text-2xl font-extrabold text-slate-900 mt-2">0원</div>
+            <div class="text-xs text-slate-500">1개당 제조 원가</div>
+          </div>
+          <div class="pt-3 border-t border-slate-200 flex items-center justify-between text-xs">
+            <span class="font-semibold text-slate-600">총액 (<span class="qty-label">100</span>개)</span>
+            <span id="totalPriceBase" class="text-sm font-extrabold text-slate-900">0원</span>
+          </div>
+        </div>
+
+        <!-- 마진 10% -->
+        <div class="rounded-2xl border-2 border-blue-200 bg-blue-50/50 p-4 flex flex-col justify-between space-y-3">
+          <div>
+            <span class="inline-block text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-blue-600 text-white">마진율 10% 적용</span>
+            <div id="unitPrice10" class="text-2xl font-extrabold text-blue-950 mt-2">0원</div>
+            <div class="text-xs text-blue-700/80">1개당 견적 단가</div>
+          </div>
+          <div class="pt-3 border-t border-blue-200/80 flex items-center justify-between text-xs">
+            <span class="font-semibold text-blue-900">총액 (<span class="qty-label">100</span>개)</span>
+            <span id="totalPrice10" class="text-sm font-extrabold text-blue-950">0원</span>
+          </div>
+        </div>
+
+        <!-- 마진 15% -->
+        <div class="rounded-2xl border-2 border-indigo-200 bg-indigo-50/50 p-4 flex flex-col justify-between space-y-3">
+          <div>
+            <span class="inline-block text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-600 text-white">마진율 15% 적용</span>
+            <div id="unitPrice15" class="text-2xl font-extrabold text-indigo-950 mt-2">0원</div>
+            <div class="text-xs text-indigo-700/80">1개당 견적 단가</div>
+          </div>
+          <div class="pt-3 border-t border-indigo-200/80 flex items-center justify-between text-xs">
+            <span class="font-semibold text-indigo-900">총액 (<span class="qty-label">100</span>개)</span>
+            <span id="totalPrice15" class="text-sm font-extrabold text-indigo-950">0원</span>
+          </div>
+        </div>
+
+        <!-- 마진 20% -->
+        <div class="rounded-2xl border-2 border-emerald-200 bg-emerald-50/50 p-4 flex flex-col justify-between space-y-3">
+          <div>
+            <span class="inline-block text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">마진율 20% 적용</span>
+            <div id="unitPrice20" class="text-2xl font-extrabold text-emerald-950 mt-2">0원</div>
+            <div class="text-xs text-emerald-700/80">1개당 견적 단가</div>
+          </div>
+          <div class="pt-3 border-t border-emerald-200/80 flex items-center justify-between text-xs">
+            <span class="font-semibold text-emerald-900">총액 (<span class="qty-label">100</span>개)</span>
+            <span id="totalPrice20" class="text-sm font-extrabold text-emerald-950">0원</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 세부 중량 및 치수 요약 -->
+      <div id="detailMetricText" class="text-xs text-slate-600 bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 leading-relaxed"></div>
+    </section>
+
+    <!-- 4. 단가 기준표 수정 영역 -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center">4</span>
+            단가 기준 설정 (현장 단가로 언제든 수정 가능)
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">변경한 단가는 브라우저에 자동 저장됩니다. 레이저 개당 단가는 0보다 큰 값을 넣으면 계산식 대신 고정 적용됩니다.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-2.5">
+          <div class="text-xs font-extrabold text-slate-800">원자재 kg당 단가</div>
+          <div>
+            <label for="rateSs" class="block text-[11px] font-semibold text-slate-600 mb-1">SS275 / SS400 (원/kg)</label>
+            <input id="rateSs" type="number" min="0" step="10" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right" />
+          </div>
+          <div>
+            <label for="ratePosmac" class="block text-[11px] font-semibold text-slate-600 mb-1">포스맥 PosMAC (원/kg)</label>
+            <input id="ratePosmac" type="number" min="0" step="10" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right" />
+          </div>
+          <div>
+            <label for="rateSts" class="block text-[11px] font-semibold text-slate-600 mb-1">STS304 (원/kg)</label>
+            <input id="rateSts" type="number" min="0" step="10" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right" />
+          </div>
+        </div>
+
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-2.5">
+          <div class="text-xs font-extrabold text-slate-800">레이저 가공 기준</div>
+          <div>
+            <label for="rateLaserPerM" class="block text-[11px] font-semibold text-slate-600 mb-1">절단 길이 기본단가 (원/m)</label>
+            <input id="rateLaserPerM" type="number" min="0" step="10" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right" />
+          </div>
+          <div>
+            <label for="ratePierce" class="block text-[11px] font-semibold text-slate-600 mb-1">피어싱/타공 회당 (원/회)</label>
+            <input id="ratePierce" type="number" min="0" step="5" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right" />
+          </div>
+          <div>
+            <label for="rateLaserFixed" class="block text-[11px] font-semibold text-slate-600 mb-1">개당 고정 단가 (0=자동산출)</label>
+            <input id="rateLaserFixed" type="number" min="0" step="10" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right" />
+          </div>
+        </div>
+
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-2.5">
+          <div class="text-xs font-extrabold text-slate-800">절곡 · 용접 단가</div>
+          <div>
+            <label for="rateBend" class="block text-[11px] font-semibold text-slate-600 mb-1">절곡 회당 (원/회)</label>
+            <input id="rateBend" type="number" min="0" step="10" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right" />
+          </div>
+          <div>
+            <label for="rateWeldPerMm" class="block text-[11px] font-semibold text-slate-600 mb-1">용접 mm당 (원/mm)</label>
+            <input id="rateWeldPerMm" type="number" min="0" step="0.5" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right" />
+          </div>
+        </div>
+
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-2.5">
+          <div class="text-xs font-extrabold text-slate-800">후처리 / 도금 단가</div>
+          <div>
+            <label for="rateHotDip" class="block text-[11px] font-semibold text-slate-600 mb-1">용융아연도금 (원/kg)</label>
+            <input id="rateHotDip" type="number" min="0" step="10" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right" />
+          </div>
+          <div>
+            <label for="rateElectroZinc" class="block text-[11px] font-semibold text-slate-600 mb-1">전기아연도금 (원/kg)</label>
+            <input id="rateElectroZinc" type="number" min="0" step="10" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-right" />
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // 재질별 표준 두께 목록 (SS275/SS400은 11, 13, 17T 제외 / 포스맥 2,3,4,6T)
+    const THICKNESS_OPTIONS = {
+      SS275: [2, 2.3, 3, 3.2, 4, 4.5, 5, 6, 8, 9, 10, 12, 14, 15, 16, 18, 19, 20],
+      SS400: [2, 2.3, 3, 3.2, 4, 4.5, 5, 6, 8, 9, 10, 12, 14, 15, 16, 18, 19, 20],
+      POSMAC: [2, 3, 4, 6],
+      STS304: [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 9, 10, 12, 15, 16, 18, 20]
+    };
+
+    const DEFAULT_RATES = {
+      rateSs: 900,
+      ratePosmac: 1400,
+      rateSts: 3850,
+      rateLaserPerM: 450,
+      ratePierce: 50,
+      rateLaserFixed: 0,
+      rateBend: 300,
+      rateWeldPerMm: 5.5,
+      rateHotDip: 900,
+      rateElectroZinc: 200
+    };
+
+    const STORAGE_KEY_RATES = 'steel_estimator_rates_v2';
+    const STORAGE_KEY_API = 'steel_estimator_gemini_key_v2';
+
+    let uploadedBase64 = '';
+    let uploadedMimeType = '';
+    let latestQuoteSummaryText = '';
+
+    function showToast(message, isError = false) {
+      const box = document.getElementById('toastBox');
+      const icon = document.getElementById('toastIcon');
+      const text = document.getElementById('toastText');
+      if (!box || !icon || !text) return;
+
+      text.textContent = message;
+      icon.className = `w-2.5 h-2.5 rounded-full shrink-0 ${isError ? 'bg-rose-400' : 'bg-emerald-400'}`;
+      box.classList.remove('hidden');
+
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 3200);
+    }
+
+    function setAiStatus(message, type = 'info') {
+      const el = document.getElementById('aiStatusBox');
+      if (!el) return;
+      el.classList.remove('hidden', 'bg-blue-50', 'text-blue-800', 'border-blue-200', 'bg-rose-50', 'text-rose-800', 'border-rose-200', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+      if (type === 'error') {
+        el.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
+      } else if (type === 'success') {
+        el.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+      } else {
+        el.classList.add('bg-blue-50', 'text-blue-800', 'border-blue-200');
+      }
+      el.textContent = message;
+    }
+
+    function updateApiBadge() {
+      const input = document.getElementById('geminiApiKey');
+      const badge = document.getElementById('apiStatusBadge');
+      if (!input || !badge) return;
+
+      const cleaned = input.value.replace(/\s+/g, '');
+      if (cleaned !== input.value) {
+        input.value = cleaned;
+      }
+
+      if (!cleaned) {
+        badge.textContent = 'API 미설정';
+        badge.className = 'text-[11px] font-semibold px-2 py-1 rounded-md bg-slate-200 text-slate-600 shrink-0';
+        return;
+      }
+
+      const validFormat = /^(AIza|AQ\.)[A-Za-z0-9\-_]{10,}$/.test(cleaned);
+      if (validFormat) {
+        badge.textContent = 'API 준비됨';
+        badge.className = 'text-[11px] font-bold px-2 py-1 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 shrink-0';
+      } else {
+        badge.textContent = '키 형식 확인';
+        badge.className = 'text-[11px] font-bold px-2 py-1 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/40 shrink-0';
+      }
+    }
+
+    function populateThicknessSelect(preferredThickness = null) {
+      const mat = document.getElementById('materialSelect').value;
+      const select = document.getElementById('thicknessSelect');
+      const list = THICKNESS_OPTIONS[mat] || THICKNESS_OPTIONS.SS275;
+      const currentVal = preferredThickness !== null ? Number(preferredThickness) : Number(select.value);
+
+      select.innerHTML = '';
+      list.forEach((t) => {
+        const opt = document.createElement('option');
+        opt.value = String(t);
+        opt.textContent = `${t}T (${t}mm)`;
+        select.appendChild(opt);
+      });
+
+      if (list.includes(currentVal)) {
+        select.value = String(currentVal);
+      } else if (list.includes(6)) {
+        select.value = '6';
+      } else {
+        select.value = String(list[0]);
+      }
+    }
+
+    function updateShapeInputs() {
+      const shape = document.getElementById('shapeSelect').value;
+      document.getElementById('dimRectGroup').classList.toggle('hidden', shape !== 'rect');
+      document.getElementById('dimRectGroup').classList.toggle('grid', shape === 'rect');
+
+      document.getElementById('dimTrapGroup').classList.toggle('hidden', shape !== 'trapezoid');
+      document.getElementById('dimTrapGroup').classList.toggle('grid', shape === 'trapezoid');
+
+      document.getElementById('dimCircleGroup').classList.toggle('hidden', shape !== 'circle');
+      document.getElementById('dimCustomGroup').classList.toggle('hidden', shape !== 'custom_area');
+    }
+
+    function getRatesFromInputs() {
+      const rates = {};
+      Object.keys(DEFAULT_RATES).forEach((key) => {
+        const val = parseFloat(document.getElementById(key).value);
+        rates[key] = Number.isFinite(val) && val >= 0 ? val : DEFAULT_RATES[key];
+      });
+      return rates;
+    }
+
+    function saveRatesToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_RATES, JSON.stringify(getRatesFromInputs()));
+      } catch (e) {}
+    }
+
+    function loadRatesFromStorage() {
+      let saved = {};
+      try {
+        saved = JSON.parse(localStorage.getItem(STORAGE_KEY_RATES) || '{}');
+      } catch (e) {
+        saved = {};
+      }
+      const merged = { ...DEFAULT_RATES, ...saved };
+      Object.keys(DEFAULT_RATES).forEach((key) => {
+        const el = document.getElementById(key);
+        if (el) el.value = merged[key];
+      });
+    }
+
+    function resetDefaultRates() {
+      Object.keys(DEFAULT_RATES).forEach((key) => {
+        const el = document.getElementById(key);
+        if (el) el.value = DEFAULT_RATES[key];
+      });
+      saveRatesToStorage();
+      recalculate();
+      showToast('단가 기준을 기본값으로 초기화했습니다.');
+    }
+
+    function numVal(id, fallback = 0) {
+      const v = parseFloat(document.getElementById(id).value);
+      return Number.isFinite(v) ? v : fallback;
+    }
+
+    // 단공(원형 홀) 및 장공(슬롯 홀) 기하 계산
+    function calcHolesMetrics() {
+      const r1Cnt = Math.max(0, Math.floor(numVal('holeRound1Count', 0)));
+      const r1Dia = Math.max(0, numVal('holeRound1Dia', 0));
+      const r2Cnt = Math.max(0, Math.floor(numVal('holeRound2Count', 0)));
+      const r2Dia = Math.max(0, numVal('holeRound2Dia', 0));
+
+      const s1Cnt = Math.max(0, Math.floor(numVal('holeSlot1Count', 0)));
+      const s1W = Math.max(0, numVal('holeSlot1Width', 0));
+      const s1L = Math.max(0, numVal('holeSlot1Len', 0));
+
+      const s2Cnt = Math.max(0, Math.floor(numVal('holeSlot2Count', 0)));
+      const s2W = Math.max(0, numVal('holeSlot2Width', 0));
+      const s2L = Math.max(0, numVal('holeSlot2Len', 0));
+
+      let areaMm2 = 0;
+      let perimeterMm = 0;
+      let pierceCount = 0;
+
+      // 단공 #1
+      if (r1Cnt > 0 && r1Dia > 0) {
+        const r = r1Dia / 2;
+        areaMm2 += r1Cnt * Math.PI * r * r;
+        perimeterMm += r1Cnt * Math.PI * r1Dia;
+        pierceCount += r1Cnt;
+      }
+
+      // 단공 #2
+      if (r2Cnt > 0 && r2Dia > 0) {
+        const r = r2Dia / 2;
+        areaMm2 += r2Cnt * Math.PI * r * r;
+        perimeterMm += r2Cnt * Math.PI * r2Dia;
+        pierceCount += r2Cnt;
+      }
+
+      // 장공 #1 (직선부 길이 = max(길이 - 폭, 0), 양끝 반원 합 = 지름 폭의 원)
+      if (s1Cnt > 0 && s1W > 0 && s1L > 0) {
+        const w = Math.min(s1W, s1L);
+        const l = Math.max(s1W, s1L);
+        const straight = Math.max(0, l - w);
+        const slotArea = w * straight + Math.PI * (w / 2) * (w / 2);
+        const slotPerim = 2 * straight + Math.PI * w;
+        areaMm2 += s1Cnt * slotArea;
+        perimeterMm += s1Cnt * slotPerim;
+        pierceCount += s1Cnt;
+      }
+
+      // 장공 #2
+      if (s2Cnt > 0 && s2W > 0 && s2L > 0) {
+        const w = Math.min(s2W, s2L);
+        const l = Math.max(s2W, s2L);
+        const straight = Math.max(0, l - w);
+        const slotArea = w * straight + Math.PI * (w / 2) * (w / 2);
+        const slotPerim = 2 * straight + Math.PI * w;
+        areaMm2 += s2Cnt * slotArea;
+        perimeterMm += s2Cnt * slotPerim;
+        pierceCount += s2Cnt;
+      }
+
+      return {
+        areaMm2,
+        perimeterMm,
+        pierceCount,
+        totalHoles: r1Cnt + r2Cnt + s1Cnt + s2Cnt
+      };
+    }
+
+    function getThicknessFactor(t) {
+      if (t <= 2) return 1.0;
+      if (t <= 3) return 1.12;
+      if (t <= 4) return 1.24;
+      if (t <= 6) return 1.428;
+      if (t <= 9) return 1.75;
+      if (t <= 10) return 1.92;
+      if (t <= 12) return 2.15;
+      if (t <= 16) return 2.55;
+      return 3.0;
+    }
+
+    function formatWon(n) {
+      return `${Math.round(n).toLocaleString('ko-KR')}원`;
+    }
+
+    function recalculate() {
+      try {
+        const material = document.getElementById('materialSelect').value;
+        const thicknessMm = Math.max(0.5, numVal('thicknessSelect', 6));
+        const shape = document.getElementById('shapeSelect').value;
+        const lossRate = Math.max(0, Math.min(90, numVal('lossRate', 15)));
+        const orderQty = Math.max(1, Math.floor(numVal('orderQty', 100)));
+        const bendCount = Math.max(0, Math.floor(numVal('bendCount', 0)));
+        const weldLengthMm = Math.max(0, numVal('weldLengthMm', 0));
+        const platingType = document.getElementById('platingType').value;
+        const rates = getRatesFromInputs();
+
+        let outerAreaMm2 = 0;
+        let outerPerimeterMm = 0;
+        let netAreaMm2 = 0;
+
+        if (shape === 'rect') {
+          const w = Math.max(1, numVal('rectWidth', 230));
+          const h = Math.max(1, numVal('rectHeight', 150));
+          outerAreaMm2 = w * h;
+          outerPerimeterMm = 2 * (w + h);
+          const holes = calcHolesMetrics();
+          netAreaMm2 = Math.max(1, outerAreaMm2 - holes.areaMm2);
+        } else if (shape === 'trapezoid') {
+          const base = Math.max(1, numVal('trapBase', 200));
+          const h1 = Math.max(1, numVal('trapH1', 368));
+          const h2 = Math.max(1, numVal('trapH2', 403));
+          outerAreaMm2 = ((h1 + h2) / 2) * base;
+          const slant = Math.hypot(base, h2 - h1);
+          outerPerimeterMm = h1 + h2 + base + slant;
+          const holes = calcHolesMetrics();
+          netAreaMm2 = Math.max(1, outerAreaMm2 - holes.areaMm2);
+        } else if (shape === 'circle') {
+          const dia = Math.max(1, numVal('circleDia', 18));
+          const r = dia / 2;
+          outerAreaMm2 = Math.PI * r * r;
+          outerPerimeterMm = Math.PI * dia;
+          const holes = calcHolesMetrics();
+          netAreaMm2 = Math.max(1, outerAreaMm2 - holes.areaMm2);
+        } else {
+          netAreaMm2 = Math.max(1, numVal('customAreaMm2', 32977));
+          outerAreaMm2 = netAreaMm2;
+          const approxSide = Math.sqrt(netAreaMm2);
+          outerPerimeterMm = 4 * approxSide;
+        }
+
+        const holes = calcHolesMetrics();
+        const totalCutLengthM = (outerPerimeterMm + (shape === 'custom_area' ? 0 : holes.perimeterMm)) / 1000;
+        const totalPierces = Math.max(1, (shape === 'custom_area' ? 0 : holes.pierceCount) + (outerPerimeterMm > 0 ? 1 : 0));
+
+        // 중량 계산 (비중 7.85 g/cm³ = kg/1,000,000 mm³)
+        const specificGravity = 7.85;
+        const netVolumeMm3 = netAreaMm2 * thicknessMm;
+        const unitNetWeightKg = (netVolumeMm3 * specificGravity) / 1e6;
+        const unitInputWeightKg = unitNetWeightKg * (1 + lossRate / 100);
+
+        // 재질별 단가 선택
+        let matRatePerKg = rates.rateSs;
+        if (material === 'POSMAC') matRatePerKg = rates.ratePosmac;
+        else if (material === 'STS304') matRatePerKg = rates.rateSts;
+
+        // 공정별 1개 원가 계산
+        const materialCost = unitInputWeightKg * matRatePerKg;
+
+        let laserCost = 0;
+        if (rates.rateLaserFixed > 0) {
+          laserCost = rates.rateLaserFixed;
+        } else {
+          const rawLaser = (totalCutLengthM * rates.rateLaserPerM) + (totalPierces * rates.ratePierce);
+          laserCost = Math.max(200, rawLaser * getThicknessFactor(thicknessMm));
+        }
+
+        const bendCost = bendCount * rates.rateBend;
+        const weldCost = weldLengthMm * rates.rateWeldPerMm;
+
+        let platingCost = 0;
+        if (platingType === 'hot_dip') {
+          platingCost = unitNetWeightKg * rates.rateHotDip;
+        } else if (platingType === 'electro_zinc') {
+          platingCost = unitNetWeightKg * rates.rateElectroZinc;
+        }
+
+        const unitBaseCost = materialCost + laserCost + bendCost + weldCost + platingCost;
+        const price10 = unitBaseCost * 1.10;
+        const price15 = unitBaseCost * 1.15;
+        const price20 = unitBaseCost * 1.20;
+
+        // 화면 갱신
+        document.querySelectorAll('.qty-label').forEach((el) => {
+          el.textContent = orderQty.toLocaleString('ko-KR');
+        });
+
+        document.getElementById('weightSummaryBadge').textContent =
+          `정미 ${unitNetWeightKg.toFixed(2)}kg · 투입 ${unitInputWeightKg.toFixed(2)}kg (총 ${(unitInputWeightKg * orderQty).toFixed(1)}kg)`;
+
+        document.getElementById('unitCostTotalHighlight').textContent = `원가 ${formatWon(unitBaseCost)} / 개`;
+        document.getElementById('costMaterial').textContent = formatWon(materialCost);
+        document.getElementById('costLaser').textContent = formatWon(laserCost);
+        document.getElementById('costBend').textContent = formatWon(bendCost);
+        document.getElementById('costWeld').textContent = formatWon(weldCost);
+        document.getElementById('costPlating').textContent = formatWon(platingCost);
+
+        document.getElementById('unitPriceBase').textContent = formatWon(unitBaseCost);
+        document.getElementById('totalPriceBase').textContent = formatWon(unitBaseCost * orderQty);
+
+        document.getElementById('unitPrice10').textContent = formatWon(price10);
+        document.getElementById('totalPrice10').textContent = formatWon(price10 * orderQty);
+
+        document.getElementById('unitPrice15').textContent = formatWon(price15);
+        document.getElementById('totalPrice15').textContent = formatWon(price15 * orderQty);
+
+        document.getElementById('unitPrice20').textContent = formatWon(price20);
+        document.getElementById('totalPrice20').textContent = formatWon(price20 * orderQty);
+
+        const platingName = platingType === 'hot_dip' ? '용융아연도금' : platingType === 'electro_zinc' ? '전기아연도금' : '없음';
+        document.getElementById('detailMetricText').innerHTML =
+          `<strong>산출 요약:</strong> ${material} ${thicknessMm}T | 정미단면적 <strong>${Math.round(netAreaMm2).toLocaleString('ko-KR')} mm²</strong> | ` +
+          `홀 ${holes.totalHoles}개 (피어싱 ${totalPierces}회, 총 절단길이 ${totalCutLengthM.toFixed(2)}m) | ` +
+          `절곡 ${bendCount}회 · 용접 ${weldLengthMm}mm · 도금(${platingName}) | ` +
+          `단가기준: 원자재 ${matRatePerKg.toLocaleString('ko-KR')}원/kg, 로스 ${lossRate}%`;
+
+        latestQuoteSummaryText = [
+          `[견적 요약] ${material} ${thicknessMm}T | 수량 ${orderQty}개`,
+          `- 1개 중량: 정미 ${unitNetWeightKg.toFixed(2)}kg / 투입 ${unitInputWeightKg.toFixed(2)}kg`,
+          `- 1개 원가: ${formatWon(unitBaseCost)} (총액 ${formatWon(unitBaseCost * orderQty)})`,
+          `- 마진 10%: ${formatWon(price10)} / 개 (총액 ${formatWon(price10 * orderQty)})`,
+          `- 마진 15%: ${formatWon(price15)} / 개 (총액 ${formatWon(price15 * orderQty)})`,
+          `- 마진 20%: ${formatWon(price20)} / 개 (총액 ${formatWon(price20 * orderQty)})`
+        ].join('\n');
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function copyQuoteSummary() {
+      if (!latestQuoteSummaryText) recalculate();
+      const ta = document.createElement('textarea');
+      ta.value = latestQuoteSummaryText;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('견적 요약이 클립보드에 복사되었습니다.');
+      } catch (e) {
+        showToast('복사에 실패했습니다. 직접 선택해 복사해 주세요.', true);
+      }
+      document.body.removeChild(ta);
+    }
+
+    // 도면 이미지 처리 (파일 선택, 드래그앤드롭, 붙여넣기)
+    function handleImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('이미지 파일(PNG, JPG, WEBP 등)을 선택해 주세요.', true);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const dataUrl = e.target.result;
+        if (typeof dataUrl !== 'string') return;
+        const parts = dataUrl.split(',');
+        if (parts.length < 2) return;
+
+        uploadedMimeType = file.type || 'image/png';
+        uploadedBase64 = parts[1];
+
+        const imgEl = document.getElementById('drawingPreview');
+        imgEl.src = dataUrl;
+        document.getElementById('uploadPlaceholder').classList.add('hidden');
+        document.getElementById('previewContainer').classList.remove('hidden');
+        setAiStatus('이미지가 등록되었습니다. "도면 AI 치수 판독하기" 버튼을 눌러 치수를 추출하세요.', 'info');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearImageFile() {
+      uploadedBase64 = '';
+      uploadedMimeType = '';
+      const fileInput = document.getElementById('fileInput');
+      if (fileInput) fileInput.value = '';
+      document.getElementById('drawingPreview').src = '';
+      document.getElementById('previewContainer').classList.add('hidden');
+      document.getElementById('uploadPlaceholder').classList.remove('hidden');
+      document.getElementById('aiStatusBox').classList.add('hidden');
+    }
+
+    // Gemini API 호출 with exponential backoff
+    async function fetchWithRetry(url, payload, maxRetries = 3) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) return res;
+        if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
+          await new Promise((r) => setTimeout(r, delay));
+          delay *= 2;
+          continue;
+        }
+        const errText = await res.text();
+        throw new Error(`API 오류 (${res.status}): ${errText}`);
+      }
+      throw new Error('요청 재시도 한도를 초과했습니다.');
+    }
+
+    async function analyzeDrawingWithGemini() {
+      const apiKeyInput = document.getElementById('geminiApiKey');
+      const apiKey = apiKeyInput.value.replace(/\s+/g, '');
+      apiKeyInput.value = apiKey;
+      updateApiBadge();
+
+      if (!apiKey) {
+        setAiStatus('상단에 Gemini API 키를 먼저 입력해 주세요.', 'error');
+        showToast('Gemini API 키를 입력해 주세요.', true);
+        return;
+      }
+
+      if (!uploadedBase64) {
+        setAiStatus('판독할 도면 이미지를 먼저 업로드해 주세요.', 'error');
+        showToast('도면 이미지를 먼저 올려주세요.', true);
+        return;
+      }
+
+      const btn = document.getElementById('btnAnalyzeImage');
+      btn.disabled = true;
+      btn.textContent = 'AI가 도면 치수 판독 중...';
+      setAiStatus('도면의 외곽 치수, 단공(원형 홀), 장공(슬롯 홀), 절곡·용접 정보를 분석하고 있습니다...', 'info');
+
+      const systemPrompt =
+        '당신은 대한민국 판금·제관·레이저 가공 도면 판독 전문가입니다. ' +
+        '도면 이미지에서 치수(mm)와 홀(단공/장공), 절곡 횟수, 용접 길이를 최대한 정확하게 읽어 JSON으로만 응답하세요. ' +
+        '치수가 불명확한 항목은 0 또는 합리적 기본값으로 두고 memo에 판독 근거를 간결히 적으세요.';
+
+      const userPrompt =
+        '이 금속 가공 도면 이미지를 분석해 아래 JSON 스키마에 맞춰 값을 추출해 주세요.\n' +
+        '- shape: "rect" | "trapezoid" | "circle"\n' +
+        '- rectWidth, rectHeight (직사각형일 때 mm)\n' +
+        '- trapBase, trapH1, trapH2 (사다리꼴일 때 밑변, 좌높이, 우높이 mm)\n' +
+        '- circleDia (원형일 때 지름 mm)\n' +
+        '- holeRound1Count, holeRound1Dia (단공 #1 개수, Ø mm)\n' +
+        '- holeRound2Count, holeRound2Dia (단공 #2 개수, Ø mm)\n' +
+        '- holeSlot1Count, holeSlot1Width, holeSlot1Len (장공 #1 개수, 폭 mm, 길이 mm)\n' +
+        '- holeSlot2Count, holeSlot2Width, holeSlot2Len (장공 #2 개수, 폭 mm, 길이 mm)\n' +
+        '- bendCount (절곡 횟수)\n' +
+        '- weldLengthMm (용접 길이 mm)\n' +
+        '- thicknessMm (도면에 두께 표기가 있으면 숫자만, 없으면 0)\n' +
+        '- memo (판독 요약 문자열)';
+
+      const responseSchema = {
+        type: 'OBJECT',
+        properties: {
+          shape: { type: 'STRING' },
+          rectWidth: { type: 'NUMBER' },
+          rectHeight: { type: 'NUMBER' },
+          trapBase: { type: 'NUMBER' },
+          trapH1: { type: 'NUMBER' },
+          trapH2: { type: 'NUMBER' },
+          circleDia: { type: 'NUMBER' },
+          holeRound1Count: { type: 'NUMBER' },
+          holeRound1Dia: { type: 'NUMBER' },
+          holeRound2Count: { type: 'NUMBER' },
+          holeRound2Dia: { type: 'NUMBER' },
+          holeSlot1Count: { type: 'NUMBER' },
+          holeSlot1Width: { type: 'NUMBER' },
+          holeSlot1Len: { type: 'NUMBER' },
+          holeSlot2Count: { type: 'NUMBER' },
+          holeSlot2Width: { type: 'NUMBER' },
+          holeSlot2Len: { type: 'NUMBER' },
+          bendCount: { type: 'NUMBER' },
+          weldLengthMm: { type: 'NUMBER' },
+          thicknessMm: { type: 'NUMBER' },
+          memo: { type: 'STRING' }
+        },
+        required: ['shape', 'memo']
+      };
+
+      const payload = {
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { text: userPrompt },
+              {
+                inlineData: {
+                  mimeType: uploadedMimeType,
+                  data: uploadedBase64
+                }
+              }
+            ]
+          }
+        ],
+        systemInstruction: {
+          parts: [{ text: systemPrompt }]
+        },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema
+        }
+      };
+
+      try {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetchWithRetry(apiUrl, payload);
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          throw new Error('AI 응답에서 판독 텍스트를 찾지 못했습니다.');
+        }
+
+        const parsed = JSON.parse(rawText);
+
+        if (parsed.shape && ['rect', 'trapezoid', 'circle'].includes(parsed.shape)) {
+          document.getElementById('shapeSelect').value = parsed.shape;
+          updateShapeInputs();
+        }
+
+        if (parsed.rectWidth > 0) document.getElementById('rectWidth').value = parsed.rectWidth;
+        if (parsed.rectHeight > 0) document.getElementById('rectHeight').value = parsed.rectHeight;
+        if (parsed.trapBase > 0) document.getElementById('trapBase').value = parsed.trapBase;
+        if (parsed.trapH1 > 0) document.getElementById('trapH1').value = parsed.trapH1;
+        if (parsed.trapH2 > 0) document.getElementById('trapH2').value = parsed.trapH2;
+        if (parsed.circleDia > 0) document.getElementById('circleDia').value = parsed.circleDia;
+
+        document.getElementById('holeRound1Count').value = Math.max(0, Math.floor(parsed.holeRound1Count || 0));
+        document.getElementById('holeRound1Dia').value = Math.max(0, parsed.holeRound1Dia || 0);
+        document.getElementById('holeRound2Count').value = Math.max(0, Math.floor(parsed.holeRound2Count || 0));
+        document.getElementById('holeRound2Dia').value = Math.max(0, parsed.holeRound2Dia || 0);
+
+        document.getElementById('holeSlot1Count').value = Math.max(0, Math.floor(parsed.holeSlot1Count || 0));
+        document.getElementById('holeSlot1Width').value = Math.max(0, parsed.holeSlot1Width || 0);
+        document.getElementById('holeSlot1Len').value = Math.max(0, parsed.holeSlot1Len || 0);
+        document.getElementById('holeSlot2Count').value = Math.max(0, Math.floor(parsed.holeSlot2Count || 0));
+        document.getElementById('holeSlot2Width').value = Math.max(0, parsed.holeSlot2Width || 0);
+        document.getElementById('holeSlot2Len').value = Math.max(0, parsed.holeSlot2Len || 0);
+
+        document.getElementById('bendCount').value = Math.max(0, Math.floor(parsed.bendCount || 0));
+        document.getElementById('weldLengthMm').value = Math.max(0, parsed.weldLengthMm || 0);
+
+        if (parsed.thicknessMm > 0) {
+          populateThicknessSelect(parsed.thicknessMm);
+        }
+
+        document.getElementById('aiSummaryText').textContent = parsed.memo || '도면 치수가 입력칸에 반영되었습니다.';
+        setAiStatus('도면 판독 완료! 입력칸에 반영된 치수와 홀 개수를 한 번 더 확인해 주세요.', 'success');
+        recalculate();
+        showToast('AI 도면 판독이 완료되었습니다.');
+      } catch (err) {
+        const msg = err && err.message ? err.message : '알 수 없는 오류가 발생했습니다.';
+        if (msg.includes('API_KEY_INVALID') || msg.includes('API key not valid')) {
+          setAiStatus('API 키가 유효하지 않습니다. Google AI Studio에서 발급한 키(AIza... 또는 AQ...)를 정확히 붙여넣어 주세요.', 'error');
+        } else {
+          setAiStatus(`판독 중 오류가 발생했습니다: ${msg}`, 'error');
+        }
+        showToast('도면 판독 중 오류가 발생했습니다.', true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '도면 AI 치수 판독하기';
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      // 저장된 API 키 불러오기
+      try {
+        const savedKey = localStorage.getItem(STORAGE_KEY_API);
+        if (savedKey) {
+          document.getElementById('geminiApiKey').value = savedKey.replace(/\s+/g, '');
+        }
+      } catch (e) {}
+      updateApiBadge();
+
+      document.getElementById('geminiApiKey').addEventListener('input', function () {
+        updateApiBadge();
+        try {
+          localStorage.setItem(STORAGE_KEY_API, this.value.replace(/\s+/g, ''));
+        } catch (e) {}
+      });
+
+      document.getElementById('btnToggleKey').addEventListener('click', function () {
+        const input = document.getElementById('geminiApiKey');
+        const isPass = input.type === 'password';
+        input.type = isPass ? 'text' : 'password';
+        this.textContent = isPass ? '숨김' : '표시';
+      });
+
+      // 두께 및 단가 초기화
+      populateThicknessSelect(10);
+      loadRatesFromStorage();
+      updateShapeInputs();
+
+      // 재질 변경 시 두께 목록 갱신
+      document.getElementById('materialSelect').addEventListener('change', function () {
+        populateThicknessSelect();
+        recalculate();
+      });
+
+      // 형상 변경 시 치수 입력창 전환
+      document.getElementById('shapeSelect').addEventListener('change', function () {
+        updateShapeInputs();
+        recalculate();
+      });
+
+      // 모든 입력 요소 변경 시 실시간 재계산
+      const calcIds = [
+        'thicknessSelect', 'lossRate', 'orderQty',
+        'rectWidth', 'rectHeight', 'trapBase', 'trapH1', 'trapH2', 'circleDia', 'customAreaMm2',
+        'holeRound1Count', 'holeRound1Dia', 'holeRound2Count', 'holeRound2Dia',
+        'holeSlot1Count', 'holeSlot1Width', 'holeSlot1Len', 'holeSlot2Count', 'holeSlot2Width', 'holeSlot2Len',
+        'bendCount', 'weldLengthMm', 'platingType'
+      ];
+      calcIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('input', recalculate);
+          el.addEventListener('change', recalculate);
+        }
+      });
+
+      // 단가 입력 변경 시 저장 및 재계산
+      Object.keys(DEFAULT_RATES).forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('input', function () {
+            saveRatesToStorage();
+            recalculate();
+          });
+        }
+      });
+
+      // 도면 업로드 이벤트
+      const dropZone = document.getElementById('dropZone');
+      const fileInput = document.getElementById('fileInput');
+
+      dropZone.addEventListener('click', function (e) {
+        if (e.target.closest('button')) return;
+        fileInput.click();
+      });
+
+      document.getElementById('btnChangeImage').addEventListener('click', function (e) {
+        e.stopPropagation();
+        fileInput.click();
+      });
+
+      document.getElementById('btnClearImage').addEventListener('click', function (e) {
+        e.stopPropagation();
+        clearImageFile();
+      });
+
+      fileInput.addEventListener('change', function () {
+        if (this.files && this.files[0]) {
+          handleImageFile(this.files[0]);
+        }
+      });
+
+      dropZone.addEventListener('dragover', function (e) {
+        e.preventDefault();
+        dropZone.classList.add('border-blue-500', 'bg-blue-50/40');
+      });
+
+      dropZone.addEventListener('dragleave', function () {
+        dropZone.classList.remove('border-blue-500', 'bg-blue-50/40');
+      });
+
+      dropZone.addEventListener('drop', function (e) {
+        e.preventDefault();
+        dropZone.classList.remove('border-blue-500', 'bg-blue-50/40');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleImageFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      document.addEventListener('paste', function (e) {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type && items[i].type.startsWith('image/')) {
+            const file = items[i].getAsFile();
+            if (file) {
+              handleImageFile(file);
+              showToast('클립보드의 도면 이미지를 불러왔습니다.');
+            }
+            break;
+          }
+        }
+      });
+
+      document.getElementById('btnAnalyzeImage').addEventListener('click', analyzeDrawingWithGemini);
+
+      // 기본값 초기화 및 견적 복사 (PC & 모바일 버튼 연동)
+      document.getElementById('btnResetDefaults').addEventListener('click', resetDefaultRates);
+      document.getElementById('btnResetDefaultsMobile').addEventListener('click', resetDefaultRates);
+      document.getElementById('btnCopyQuote').addEventListener('click', copyQuoteSummary);
+      document.getElementById('btnCopyQuoteMobile').addEventListener('click', copyQuoteSummary);
+
+      // 초기 계산 실행
+      recalculate();
+    });
+  </script>
+</body>
+</html>
+```
