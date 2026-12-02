@@ -1,641 +1,1088 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>철강 자재 통합 중량 계산기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans KR', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            slateDark: {
+              950: '#0b1120',
+              900: '#111827',
+              850: '#162032',
+              800: '#1e293b',
+              700: '#334155',
+            }
+          }
+        }
+      }
+    }
+  </script>
   <style>
-    :root {
-      --bg: #0b1120;
-      --surface: #111827;
-      --surface-2: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --accent-soft: rgba(59, 130, 246, 0.16);
-      --success: #10b981;
-      --danger: #ef4444;
-      --radius: 14px;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
     body {
+      background-color: #0b1120;
+      color: #f1f5f9;
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+    }
+    /* 숫자 입력 화살표 제거 */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
       margin: 0;
-      padding: 20px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
     }
-
-    .container {
-      max-width: 980px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
+    input[type="number"] {
+      -moz-appearance: textfield;
     }
-
-    .tabs {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
+    /* 커스텀 스크롤바 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
     }
-
-    .tab-btn {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 12px;
-      color: var(--text);
-      cursor: pointer;
-      text-align: center;
-      transition: all 0.15s ease;
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
     }
-
-    .tab-btn:hover {
-      border-color: #64748b;
-      background: #172033;
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
     }
-
-    .tab-btn.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      box-shadow: 0 0 0 1px var(--accent);
-    }
-
-    .tab-title {
-      display: block;
-      font-weight: 700;
-      font-size: 15px;
-      margin-bottom: 3px;
-    }
-
-    .tab-sub {
-      display: block;
-      font-size: 11.5px;
-      color: var(--muted);
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
-    }
-
-    .card-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-
-    .card-title-group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .card-title {
-      margin: 0;
-      font-size: 17px;
-      font-weight: 700;
-    }
-
-    .density-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.14);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      color: #6ee7b7;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .density-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--success);
-    }
-
-    .formula-inline {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12px;
-      color: #cbd5e1;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 4px 10px;
-    }
-
-    .spec-pill {
-      font-size: 12px;
-      font-weight: 600;
-      color: #93c5fd;
-      background: var(--accent-soft);
-      border: 1px solid rgba(59, 130, 246, 0.35);
-      padding: 4px 10px;
-      border-radius: 8px;
-    }
-
-    .hint-text {
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-
-    .preset-box {
-      background: #0f172a;
-      border: 1px solid #1e293b;
-      border-radius: 12px;
-      padding: 12px 14px;
-      margin-bottom: 16px;
-    }
-
-    .preset-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .preset-label {
-      font-size: 12.5px;
-      font-weight: 600;
-      color: #cbd5e1;
-    }
-
-    .preset-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .preset-btn {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 6px 11px;
-      border-radius: 8px;
-      font-size: 12.5px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .preset-btn:hover {
-      border-color: var(--accent);
-      background: rgba(59, 130, 246, 0.14);
-    }
-
-    .preset-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-      font-weight: 600;
-    }
-
-    .preset-editor {
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px dashed var(--border);
-      display: none;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .preset-editor.open {
-      display: flex;
-    }
-
-    .preset-add-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .preset-manage-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .preset-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 5px 9px;
-      font-size: 12px;
-    }
-
-    .preset-chip button {
-      background: transparent;
-      border: none;
-      color: #fca5a5;
-      cursor: pointer;
-      font-size: 13px;
-      padding: 0 2px;
-      line-height: 1;
-    }
-
-    .preset-chip button:hover {
-      color: var(--danger);
-    }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
-      margin-bottom: 14px;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .field label {
-      font-size: 12.5px;
-      font-weight: 600;
-      color: #cbd5e1;
-    }
-
-    .input-wrap {
-      display: flex;
-      align-items: center;
-      background: #0f172a;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      overflow: hidden;
-      transition: border-color 0.15s ease;
-    }
-
-    .input-wrap:focus-within {
-      border-color: var(--accent);
-    }
-
-    .input-wrap input,
-    .input-wrap select {
-      width: 100%;
-      background: transparent;
-      border: none;
-      color: var(--text);
-      padding: 10px 12px;
-      font-size: 14px;
-      outline: none;
-    }
-
-    .input-wrap select option {
-      background: #0f172a;
-      color: var(--text);
-    }
-
-    .unit {
-      padding: 0 12px;
-      font-size: 12px;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-
-    .quick-lengths {
-      display: flex;
-      gap: 6px;
-      margin-top: 2px;
-    }
-
-    .mini-btn {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: #cbd5e1;
-      border-radius: 7px;
-      padding: 4px 10px;
-      font-size: 12px;
-      cursor: pointer;
-    }
-
-    .mini-btn:hover {
-      border-color: var(--accent);
-      color: #fff;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      border: 1px solid transparent;
-      border-radius: 10px;
-      padding: 10px 14px;
-      font-size: 13.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .btn-primary {
-      width: 100%;
-      background: var(--accent);
-      color: #fff;
-      padding: 13px 16px;
-      font-size: 14.5px;
-      margin-top: 6px;
-    }
-
-    .btn-primary:hover {
-      background: var(--accent-hover);
-    }
-
-    .btn-secondary {
-      background: var(--surface-2);
-      border-color: var(--border);
-      color: var(--text);
-      padding: 6px 11px;
-      font-size: 12px;
-    }
-
-    .btn-secondary:hover {
-      border-color: #64748b;
-    }
-
-    .btn-danger-outline {
-      background: rgba(239, 68, 68, 0.1);
-      border-color: rgba(239, 68, 68, 0.35);
-      color: #fca5a5;
-      padding: 7px 12px;
-      font-size: 12.5px;
-    }
-
-    .btn-danger-outline:hover {
-      background: rgba(239, 68, 68, 0.2);
-    }
-
-    .hero-result {
-      background: linear-gradient(135deg, rgba(59, 130, 246, 0.16), rgba(15, 23, 42, 0.9));
-      border: 1px solid rgba(59, 130, 246, 0.4);
-      border-radius: 12px;
-      padding: 16px 18px;
-      margin-bottom: 14px;
-    }
-
-    .hero-label {
-      font-size: 12.5px;
-      color: #93c5fd;
-      margin-bottom: 4px;
-    }
-
-    .hero-value-row {
-      display: flex;
-      align-items: baseline;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .hero-main {
-      font-size: 30px;
-      font-weight: 800;
-      color: #fff;
-    }
-
-    .hero-sub {
-      font-size: 14px;
-      font-weight: 600;
-      color: #60a5fa;
-    }
-
-    .metrics-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-    }
-
-    .metric-box {
-      background: #0f172a;
-      border: 1px solid #1e293b;
-      border-radius: 10px;
-      padding: 12px 14px;
-    }
-
-    .metric-title {
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-
-    .metric-val {
-      font-size: 17px;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .bom-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .table-wrap {
-      overflow-x: auto;
-      border: 1px solid #1e293b;
-      border-radius: 10px;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-      min-width: 760px;
-    }
-
-    th, td {
-      padding: 10px 12px;
-      text-align: left;
-      border-bottom: 1px solid #1e293b;
-    }
-
-    th {
-      background: #0f172a;
-      color: #cbd5e1;
-      font-weight: 600;
-      font-size: 12.5px;
-    }
-
-    tr:last-child td {
-      border-bottom: none;
-    }
-
-    .empty-row {
-      text-align: center !important;
-      color: var(--muted);
-      padding: 24px 12px !important;
-    }
-
-    .del-btn {
-      background: transparent;
-      border: 1px solid #475569;
-      color: #e2e8f0;
-      border-radius: 6px;
-      padding: 4px 8px;
-      font-size: 11.5px;
-      cursor: pointer;
-    }
-
-    .del-btn:hover {
-      border-color: var(--danger);
-      color: #fca5a5;
-    }
-
-    .bom-summary {
-      margin-top: 12px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 18px;
-      font-size: 13.5px;
-      color: #cbd5e1;
-    }
-
-    .bom-summary strong {
-      color: #fff;
-      font-size: 15px;
-    }
-
-    .toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: #1e293b;
-      color: #fff;
-      border: 1px solid var(--accent);
-      padding: 10px 16px;
-      border-radius: 10px;
-      font-size: 13px;
-      opacity: 0;
-      transform: translateY(8px);
-      transition: all 0.2s ease;
-      pointer-events: none;
-      z-index: 999;
-    }
-
-    .toast.show {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    @media (max-width: 780px) {
-      .tabs {
-        grid-template-columns: repeat(2, 1fr);
-      }
-      .form-grid {
-        grid-template-columns: 1fr;
-      }
-      .metrics-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
     }
   </style>
 </head>
-<body>
-  <div class="container">
-    <nav class="tabs" aria-label="철강 자재 선택">
-      <button type="button" class="tab-btn active" data-type="square" onclick="selectType('square')">
-        <span class="tab-title">각형강관</span>
-        <span class="tab-sub">SRT(KS D 3568)</span>
+<body class="min-h-screen antialiased selection:bg-blue-500 selection:text-white pb-16">
+
+  <!-- 토스트 알림 컨테이너 -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 메인 컨테이너 -->
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-6 space-y-5">
+
+    <!-- 1. 상단 4개 자재 탭 버튼 (타이틀 헤더 제거 후 최상단 배치) -->
+    <nav class="grid grid-cols-2 lg:grid-cols-4 gap-3" aria-label="자재 선택 탭">
+      <button type="button" data-tab="rect" class="tab-btn group rounded-xl px-4 py-3.5 text-center transition-all border bg-blue-950/40 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.15)]">
+        <div class="text-sm sm:text-base font-bold text-blue-400 group-hover:text-blue-300">각형강관</div>
+        <div class="text-xs text-blue-300/80 mt-0.5">SRT(KS D 3568)</div>
       </button>
-      <button type="button" class="tab-btn" data-type="cbeam" onclick="selectType('cbeam')">
-        <span class="tab-title">C형강</span>
-        <span class="tab-sub">SSC(KS D 3530)</span>
+
+      <button type="button" data-tab="channel" class="tab-btn group rounded-xl px-4 py-3.5 text-center transition-all border bg-[#111827] border-slate-800 hover:border-slate-700 hover:bg-[#162032]">
+        <div class="text-sm sm:text-base font-bold text-slate-300 group-hover:text-white">C형강</div>
+        <div class="text-xs text-slate-500 mt-0.5">SSC(KS D 3530)</div>
       </button>
-      <button type="button" class="tab-btn" data-type="round" onclick="selectType('round')">
-        <span class="tab-title">원형 탄소강관</span>
-        <span class="tab-sub">SPP(배관,KS D 3507) / SPPS(압력,KS D 3562) / SGT(구조,KS D 3566)</span>
+
+      <button type="button" data-tab="pipe" class="tab-btn group rounded-xl px-4 py-3.5 text-center transition-all border bg-[#111827] border-slate-800 hover:border-slate-700 hover:bg-[#162032]">
+        <div class="text-sm sm:text-base font-bold text-slate-300 group-hover:text-white">원형 탄소강관</div>
+        <div class="text-xs text-slate-500 mt-0.5">SPP(배관,KS D 3507) / SPPS(압력,KS D 3562) / SGT(구조,KS D 3566)</div>
       </button>
-      <button type="button" class="tab-btn" data-type="plate" onclick="selectType('plate')">
-        <span class="tab-title">철판</span>
-        <span class="tab-sub">SS(KS D 3503)</span>
+
+      <button type="button" data-tab="plate" class="tab-btn group rounded-xl px-4 py-3.5 text-center transition-all border bg-[#111827] border-slate-800 hover:border-slate-700 hover:bg-[#162032]">
+        <div class="text-sm sm:text-base font-bold text-slate-300 group-hover:text-white">철판</div>
+        <div class="text-xs text-slate-500 mt-0.5">SS(KS D 3503)</div>
       </button>
     </nav>
 
-    <section class="card">
-      <div class="card-header">
-        <div class="card-title-group">
-          <h2 class="card-title" id="inputCardTitle">각형강관 치수 입력 (SRT(KS D 3568))</h2>
-          <span class="density-badge"><span class="density-dot"></span>철 비중: 7.85 g/cm³</span>
-        </div>
-        <span class="hint-text">치수를 입력하면 하단에 실시간으로 계산됩니다</span>
-      </div>
+    <!-- 3. 상하 수직 배치 메인 영역 (단일 컬럼 전체 너비) -->
+    <main class="space-y-5">
 
-      <div class="preset-box">
-        <div class="preset-top">
-          <span class="preset-label">자주 쓰는 규격 프리셋</span>
-          <div style="display:flex; gap:6px;">
-            <button type="button" class="btn-secondary" onclick="togglePresetEditor()">프리셋 편집</button>
+      <!-- [상단 카드] 치수 입력 카드 -->
+      <section class="bg-[#111827] border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2.5 mb-4">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 id="input-card-title" class="text-base sm:text-lg font-bold text-white">각형강관 치수 입력 (SRT(KS D 3568))</h2>
+            <div class="inline-flex items-center gap-2 bg-[#162032] border border-slate-700/80 rounded-full px-3 py-1">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span class="text-xs font-medium text-slate-300">철 비중: <strong class="text-white font-semibold">7.85 g/cm³</strong></span>
+            </div>
+          </div>
+          <span class="text-xs text-slate-400">치수를 입력하면 하단에 실시간으로 계산됩니다</span>
+        </div>
+
+        <!-- 자주 쓰는 규격 프리셋 영역 (사용자 편집 가능) -->
+        <div class="mb-5 bg-[#0b1120]/60 border border-slate-800/90 rounded-xl p-3.5">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <span class="text-xs font-medium text-slate-400 flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
+              자주 쓰는 규격 프리셋
+            </span>
+            <button type="button" id="toggle-preset-edit-btn" class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-700 bg-[#162032] text-slate-300 hover:text-white hover:border-slate-500 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+              <span id="preset-edit-btn-text">프리셋 편집</span>
+            </button>
+          </div>
+
+          <!-- 프리셋 버튼 목록 -->
+          <div id="preset-list" class="flex flex-wrap gap-2"></div>
+
+          <!-- 프리셋 편집 패널 (편집 모드 활성화 시 표시) -->
+          <div id="preset-editor-panel" class="hidden mt-3 pt-3 border-t border-slate-800 space-y-2.5">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input type="text" id="new-preset-label" placeholder="프리셋 이름 (비워두면 현재 입력 치수로 자동 생성)" class="flex-1 bg-[#111827] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+              <div class="flex items-center gap-2">
+                <button type="button" id="add-current-preset-btn" class="flex-1 sm:flex-none bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap">
+                  + 현재 치수 프리셋 추가
+                </button>
+                <button type="button" id="reset-presets-btn" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-700 transition-colors whitespace-nowrap">
+                  기본값 복원
+                </button>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-400">
+              * 프리셋 버튼을 클릭하면 편집 중인 이름을 해당 프리셋으로 수정할 수 있으며, <span class="text-rose-400 font-semibold">×</span> 버튼으로 삭제할 수 있습니다. 변경사항은 자동 저장됩니다.
+            </p>
           </div>
         </div>
-        <div class="preset-list" id="presetList"></div>
 
-        <div class="preset-editor" id="presetEditor">
-          <div class="preset-add-row">
-            <input
-              type="text"
-              id="newPresetName"
-              placeholder="프리셋 이름 (비우면 현재 치수로 자동 생성)"
-              style="flex:1; min-width:200px; background:#0f172a; border:1px solid var(--border); color:var(--text); border-radius:8px; padding:7px 10px; font-size:12.5px;"
-            />
-            <button type="button" class="btn-secondary" onclick="addPresetFromCurrent()">+ 현재 치수로 추가</button>
-            <button type="button" class="btn-danger-outline" onclick="resetPresetsForType()">기본값 복원</button>
+        <!-- 동적 치수 입력 그리드 (3열 그리드) -->
+        <div id="dynamic-inputs" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+        <!-- 물량 산출표 추가 버튼 -->
+        <div class="mt-6">
+          <button type="button" id="add-bom-btn" class="w-full bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold text-sm sm:text-base py-3.5 px-6 rounded-xl shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+            <span>물량 산출표에 추가</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- [하단 카드] 계산 결과 카드 (치수 입력 카드 바로 아래에 넓게 위치) -->
+      <section class="bg-[#111827] border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2.5 mb-4">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 class="text-base sm:text-lg font-bold text-white">계산 결과</h2>
+            <code id="result-formula-text" class="text-xs font-mono text-slate-300 bg-[#0b1120] border border-slate-700/80 px-2.5 py-1 rounded-lg break-all">
+              W = 0.0157 × 4 × (100 + 50 - 3.287 × 4) = 8.59 kg/m
+            </code>
           </div>
-          <div class="preset-manage-list" id="presetManageList"></div>
+          <span id="result-spec-badge" class="text-xs sm:text-sm font-semibold text-blue-400 bg-blue-950/40 border border-blue-500/30 px-3 py-1 rounded-lg">
+            각형강관 · 100×50×4T
+          </span>
+        </div>
+
+        <!-- 메인 총 중량 & 예상 금액 하이라이트 박스 -->
+        <div class="bg-gradient-to-r from-[#132238] via-[#152842] to-[#111d30] border border-blue-500/30 rounded-xl p-5 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div id="result-total-label" class="text-xs font-medium text-slate-300 mb-1">총 중량 (1본 기준)</div>
+            <div class="flex items-baseline gap-2.5">
+              <span id="result-total-kg" class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">51.57 kg</span>
+              <span id="result-total-ton" class="text-sm font-semibold text-blue-400">0.0516 ton</span>
+            </div>
+          </div>
+
+          <div id="result-price-box" class="hidden sm:text-right border-t sm:border-t-0 pt-3 sm:pt-0 border-blue-500/20">
+            <div class="text-xs font-medium text-slate-300 mb-1">예상 자재 금액</div>
+            <div id="result-total-price" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 tracking-tight">0 원</div>
+            <div id="result-unit-price-note" class="text-xs text-slate-400 mt-0.5">단가: 0 원/kg</div>
+          </div>
+        </div>
+
+        <!-- 세부 지표 카드 그리드 (단위중량, 1본당 중량, 약산식 비교 등) -->
+        <div id="result-metrics-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </section>
+
+    </main>
+
+    <!-- 4. 하단 통합 물량 산출표 (BOM) -->
+    <section class="bg-[#111827] border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-lg">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-base sm:text-lg font-bold text-white">통합 물량 산출표 (BOM)</h2>
+          <span id="bom-count-badge" class="text-xs font-semibold bg-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full border border-slate-700">0건</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="copy-bom-btn" class="inline-flex items-center gap-1.5 bg-[#162032] hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+            <span>발주 텍스트 복사</span>
+          </button>
+
+          <button type="button" id="download-csv-btn" class="inline-flex items-center gap-1.5 bg-[#162032] hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span>CSV 다운로드</span>
+          </button>
+
+          <button type="button" id="clear-bom-btn" class="inline-flex items-center gap-1.5 bg-rose-950/30 hover:bg-rose-950/60 text-rose-300 border border-rose-800/50 text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            <span>목록 비우기</span>
+          </button>
         </div>
       </div>
 
-      <div id="dynamicFields"></div>
-
-      <button type="button" class="btn btn-primary" onclick="addToBom()">+ 물량 산출표에 추가</button>
+      <!-- BOM 테이블 -->
+      <div class="overflow-x-auto border border-slate-800 rounded-xl">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-[#162032] border-b border-slate-800 text-xs font-semibold text-slate-400">
+              <th class="py-3 px-4 whitespace-nowrap">No</th>
+              <th class="py-3 px-4 whitespace-nowrap">자재 구분</th>
+              <th class="py-3 px-4 whitespace-nowrap">규격 (mm)</th>
+              <th class="py-3 px-4 whitespace-nowrap text-right">길이</th>
+              <th class="py-3 px-4 whitespace-nowrap text-right">단위중량</th>
+              <th class="py-3 px-4 whitespace-nowrap text-right">수량</th>
+              <th class="py-3 px-4 whitespace-nowrap text-right">총 중량 (kg)</th>
+              <th class="py-3 px-4 whitespace-nowrap text-right">금액 (원)</th>
+              <th class="py-3 px-4 whitespace-nowrap text-center">삭제</th>
+            </tr>
+          </thead>
+          <tbody id="bom-tbody" class="divide-y divide-slate-800/80 text-sm">
+            <tr>
+              <td colspan="9" class="py-10 text-center text-slate-500 text-sm">
+                아직 추가된 자재가 없습니다. 위에서 치수를 입력하고 <strong>'+ 물량 산출표에 추가'</strong> 버튼을 눌러주세요.
+              </td>
+            </tr>
+          </tbody>
+          <tfoot id="bom-tfoot" class="hidden bg-[#162032]/80 border-t border-slate-700 font-bold text-sm">
+            <tr>
+              <td colspan="5" class="py-3.5 px-4 text-slate-300">총 합계</td>
+              <td id="bom-total-qty" class="py-3.5 px-4 text-right text-white">0</td>
+              <td class="py-3.5 px-4 text-right text-blue-400">
+                <div id="bom-total-kg">0.00 kg</div>
+                <div id="bom-total-ton" class="text-xs font-normal text-slate-400">(0.0000 ton)</div>
+              </td>
+              <td id="bom-total-price" class="py-3.5 px-4 text-right text-emerald-400">0 원</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
     </section>
 
-    <section class="card">
-      <div class="card-header">
-        <div class="card-title-group">
-          <h2 class="card-title">계산 결과</h2>
-          <span class="formula-inline" id="formulaInline"></span>
-        </div>
-        <span class="spec-pill" id="resultSpecBadge">각형강관 · 100×50×4T</span>
-      </div>
+  </div>
 
-      <div class="hero-result">
-        <div class="hero-label" id="heroLabel">총 중량 (1본 기준)</div>
-        <div class="hero-value-row">
-          <span class="hero-main" id="totalWeightKg">51.57 kg</span>
-          <span class="hero-sub" id="totalWeightTon">0.0516 ton</span>
-        </div>
-      </div>
+  <script>
+    (function () {
+      'use strict';
 
-      <div class="metrics-grid">
-        <div class="metric-box">
-          <div class="metric-title" id="unitWeightTitle">단위중량</div>
-          <div class="metric-val" id="unitWeightVal">8.59 kg/m</div>
-        </div>
-        <div class="metric-box">
-          <div class="metric-title" id="pieceWeightTitle">1본당 중량 (6m)</div>
-          <div class="metric-val" id="pieceWeightVal">51.57 kg</div>
-        </div>
-        <div class="metric-box">
-          <div class="metric-title" id="unitPriceTitle">1M당
+      // =========================================================================
+      // 1. 기본 프리셋 및 상태 정의
+      // =========================================================================
+      const STORAGE_KEY_PRESETS = 'steel_calc_custom_presets_v2';
+      const STORAGE_KEY_BOM = 'steel_calc_bom_list_v2';
+
+      const DEFAULT_PRESETS = {
+        rect: [
+          { label: '100×50×4.0T', values: { a: 100, b: 50, t: 4.0 } },
+          { label: '100×100×3.2T', values: { a: 100, b: 100, t: 3.2 } },
+          { label: '75×45×2.3T', values: { a: 75, b: 45, t: 2.3 } },
+          { label: '50×50×2.3T', values: { a: 50, b: 50, t: 2.3 } },
+          { label: '125×75×3.2T', values: { a: 125, b: 75, t: 3.2 } }
+        ],
+        channel: [
+          { label: 'C-100×50×20×2.3T', values: { h: 100, b: 50, c: 20, t: 2.3 } },
+          { label: 'C-125×50×20×3.2T', values: { h: 125, b: 50, c: 20, t: 3.2 } },
+          { label: 'C-150×65×20×3.2T', values: { h: 150, b: 65, c: 20, t: 3.2 } },
+          { label: 'ㄷ-100×50×5T', values: { h: 100, b: 50, c: 0, t: 5.0 } },
+          { label: 'ㄷ-150×75×6.5T', values: { h: 150, b: 75, c: 0, t: 6.5 } }
+        ],
+        pipe: [
+          { label: 'Ø48.6×2.3T (40A)', values: { d: 48.6, t: 2.3 } },
+          { label: 'Ø60.5×3.2T (50A)', values: { d: 60.5, t: 3.2 } },
+          { label: 'Ø76.3×3.2T (65A)', values: { d: 76.3, t: 3.2 } },
+          { label: 'Ø89.1×3.2T (80A)', values: { d: 89.1, t: 3.2 } },
+          { label: 'Ø114.3×4.5T (100A)', values: { d: 114.3, t: 4.5 } }
+        ],
+        plate: [
+          { label: '1219×2438×3.2T (4×8)', values: { w: 1219, l: 2438, t: 3.2 } },
+          { label: '1219×2438×6.0T (4×8)', values: { w: 1219, l: 2438, t: 6.0 } },
+          { label: '1524×3048×9.0T (5×10)', values: { w: 1524, l: 3048, t: 9.0 } },
+          { label: '1524×6096×12T (5×20)', values: { w: 1524, l: 6096, t: 12.0 } },
+          { label: '평철 50×6000×6T', values: { w: 50, l: 6000, t: 6.0 } }
+        ]
+      };
+
+      // 자재별 현재 입력 상태
+      const formState = {
+        rect: { a: 100, b: 50, t: 4, len: 6, qty: 1, price: 0 },
+        channel: { h: 100, b: 50, c: 20, t: 2.3, len: 6, qty: 1, price: 0 },
+        pipe: { d: 60.5, t: 3.2, len: 6, qty: 1, price: 0 },
+        plate: { w: 1219, l: 2438, t: 3.2, qty: 1, price: 0 }
+      };
+
+      let activeTab = 'rect';
+      let isPresetEditMode = false;
+      let presets = loadPresets();
+      let bomList = loadBom();
+      let lastCalculated = null;
+
+      // =========================================================================
+      // 2. 로컬 스토리지 관리 (프리셋 & BOM)
+      // =========================================================================
+      function loadPresets() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY_PRESETS);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            return {
+              rect: Array.isArray(parsed.rect) ? parsed.rect : structuredClone(DEFAULT_PRESETS.rect),
+              channel: Array.isArray(parsed.channel) ? parsed.channel : structuredClone(DEFAULT_PRESETS.channel),
+              pipe: Array.isArray(parsed.pipe) ? parsed.pipe : structuredClone(DEFAULT_PRESETS.pipe),
+              plate: Array.isArray(parsed.plate) ? parsed.plate : structuredClone(DEFAULT_PRESETS.plate),
+            };
+          }
+        } catch (e) {
+          console.warn('프리셋 불러오기 실패:', e);
+        }
+        return JSON.parse(JSON.stringify(DEFAULT_PRESETS));
+      }
+
+      function savePresets() {
+        try {
+          localStorage.setItem(STORAGE_KEY_PRESETS, JSON.stringify(presets));
+        } catch (e) {
+          console.warn('프리셋 저장 실패:', e);
+        }
+      }
+
+      function loadBom() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY_BOM);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) return parsed;
+          }
+        } catch (e) {
+          console.warn('BOM 불러오기 실패:', e);
+        }
+        return [];
+      }
+
+      function saveBom() {
+        try {
+          localStorage.setItem(STORAGE_KEY_BOM, JSON.stringify(bomList));
+        } catch (e) {
+          console.warn('BOM 저장 실패:', e);
+        }
+      }
+
+      // =========================================================================
+      // 3. 토스트 알림 유틸리티 (alert 대체)
+      // =========================================================================
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const colors = {
+          info: 'bg-slate-800 border-blue-500/50 text-white',
+          success: 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200',
+          warning: 'bg-amber-950/90 border-amber-500/60 text-amber-200'
+        };
+        toast.className = `pointer-events-auto border px-4 py-2.5 rounded-xl shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+        toast.innerHTML = `<span>${message}</span>`;
+        container.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove('translate-y-2', 'opacity-0');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 2600);
+      }
+
+      // =========================================================================
+      // 4. 자재별 입력 UI 렌더링 (상단 넓은 3열 그리드)
+      // =========================================================================
+      const TAB_CONFIG = {
+        rect: {
+          title: '각형강관 치수 입력 (SRT(KS D 3568))',
+          categoryName: '각형강관',
+          unitLabel: '본',
+          fields: [
+            { key: 'a', label: '가로 A', unit: 'mm', step: '0.1' },
+            { key: 'b', label: '세로 B', unit: 'mm', step: '0.1' },
+            { key: 't', label: '두께 t', unit: 'mm', step: '0.1' },
+            { key: 'len', label: '길이 L', unit: 'm', step: '0.1', quickLengths: [6, 8, 12] },
+            { key: 'qty', label: '수량', unit: '본', step: '1' },
+            { key: 'price', label: 'kg당 단가 (선택)', unit: '원', step: '10' }
+          ]
+        },
+        channel: {
+          title: 'C형강 치수 입력 (SSC(KS D 3530))',
+          categoryName: 'C형강',
+          unitLabel: '본',
+          fields: [
+            { key: 'h', label: '높이 H', unit: 'mm', step: '0.1' },
+            { key: 'b', label: '날개 B', unit: 'mm', step: '0.1' },
+            { key: 'c', label: '립 C (0=ㄷ형강)', unit: 'mm', step: '0.1' },
+            { key: 't', label: '두께 t', unit: 'mm', step: '0.1' },
+            { key: 'len', label: '길이 L', unit: 'm', step: '0.1', quickLengths: [6, 8, 12] },
+            { key: 'qty', label: '수량', unit: '본', step: '1' },
+            { key: 'price', label: 'kg당 단가 (선택)', unit: '원', step: '10' }
+          ]
+        },
+        pipe: {
+          title: '원형 탄소강관 치수 입력 (SPP(배관,KS D 3507) / SPPS(압력,KS D 3562) / SGT(구조,KS D 3566))',
+          categoryName: '원형강관',
+          unitLabel: '본',
+          fields: [
+            { key: 'd', label: '외경 D', unit: 'mm', step: '0.1' },
+            { key: 't', label: '두께 t', unit: 'mm', step: '0.1' },
+            { key: 'len', label: '길이 L', unit: 'm', step: '0.1', quickLengths: [6, 8, 12] },
+            { key: 'qty', label: '수량', unit: '본', step: '1' },
+            { key: 'price', label: 'kg당 단가 (선택)', unit: '원', step: '10' }
+          ]
+        },
+        plate: {
+          title: '철판 치수 입력 (SS(KS D 3503))',
+          categoryName: '철판',
+          unitLabel: '매',
+          fields: [
+            { key: 'w', label: '폭 W', unit: 'mm', step: '1' },
+            { key: 'l', label: '길이 L', unit: 'mm', step: '1' },
+            { key: 't', label: '두께 t', unit: 'mm', step: '0.1' },
+            { key: 'qty', label: '수량', unit: '매', step: '1' },
+            { key: 'price', label: 'kg당 단가 (선택)', unit: '원', step: '10' }
+          ]
+        }
+      };
+
+      function renderInputs() {
+        const cfg = TAB_CONFIG[activeTab];
+        const state = formState[activeTab];
+        document.getElementById('input-card-title').textContent = cfg.title;
+
+        const container = document.getElementById('dynamic-inputs');
+        container.innerHTML = cfg.fields.map(field => {
+          const val = state[field.key];
+          const quickButtonsHtml = field.quickLengths
+            ? `<div class="flex items-center gap-1.5 mt-2">
+                ${field.quickLengths.map(m => `
+                  <button type="button" data-quick-len="${m}" class="quick-len-btn text-xs font-medium px-2.5 py-1 rounded-md border transition-colors ${Number(val) === m ? 'bg-blue-600/25 border-blue-500 text-blue-300' : 'bg-[#162032] border-slate-700/80 text-slate-400 hover:text-white hover:border-slate-600'}">
+                    ${m}m
+                  </button>
+                `).join('')}
+              </div>`
+            : '';
+
+          return `
+            <div class="flex flex-col">
+              <label for="input-${field.key}" class="text-xs font-medium text-slate-400 mb-1.5">${field.label}</label>
+              <div class="relative flex items-center">
+                <input
+                  type="number"
+                  id="input-${field.key}"
+                  data-key="${field.key}"
+                  value="${val}"
+                  step="${field.step}"
+                  min="0"
+                  class="dim-input w-full bg-[#162032] border border-slate-700/90 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl pl-3.5 pr-12 py-2.5 text-sm sm:text-base font-bold text-white outline-none transition-all"
+                />
+                <span class="absolute right-3.5 text-xs font-medium text-slate-400 pointer-events-none">${field.unit}</span>
+              </div>
+              ${quickButtonsHtml}
+            </div>
+          `;
+        }).join('');
+
+        // 입력 이벤트 바인딩
+        container.querySelectorAll('.dim-input').forEach(input => {
+          input.addEventListener('input', (e) => {
+            const key = e.target.dataset.key;
+            const numVal = parseFloat(e.target.value);
+            formState[activeTab][key] = isNaN(numVal) ? 0 : Math.max(0, numVal);
+
+            // 길이 퀵버튼 하이라이트 갱신
+            if (key === 'len') {
+              container.querySelectorAll('.quick-len-btn').forEach(btn => {
+                const m = Number(btn.dataset.quickLen);
+                if (formState[activeTab].len === m) {
+                  btn.className = 'quick-len-btn text-xs font-medium px-2.5 py-1 rounded-md border transition-colors bg-blue-600/25 border-blue-500 text-blue-300';
+                } else {
+                  btn.className = 'quick-len-btn text-xs font-medium px-2.5 py-1 rounded-md border transition-colors bg-[#162032] border-slate-700/80 text-slate-400 hover:text-white hover:border-slate-600';
+                }
+              });
+            }
+            calculateAndRenderResult();
+          });
+        });
+
+        // 퀵 길이 버튼 이벤트
+        container.querySelectorAll('.quick-len-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const m = Number(btn.dataset.quickLen);
+            formState[activeTab].len = m;
+            const lenInput = document.getElementById('input-len');
+            if (lenInput) lenInput.value = m;
+            renderInputs();
+            calculateAndRenderResult();
+          });
+        });
+      }
+
+      // =========================================================================
+      // 5. 프리셋 렌더링 및 사용자 편집 기능
+      // =========================================================================
+      function generateAutoPresetLabel(tab, state) {
+        if (tab === 'rect') return `${state.a}×${state.b}×${state.t}T`;
+        if (tab === 'channel') {
+          return state.c > 0
+            ? `C-${state.h}×${state.b}×${state.c}×${state.t}T`
+            : `ㄷ-${state.h}×${state.b}×${state.t}T`;
+        }
+        if (tab === 'pipe') return `Ø${state.d}×${state.t}T`;
+        if (tab === 'plate') return `${state.w}×${state.l}×${state.t}T`;
+        return '사용자 규격';
+      }
+
+      function isPresetSelected(presetValues) {
+        const current = formState[activeTab];
+        return Object.keys(presetValues).every(k => Number(current[k]) === Number(presetValues[k]));
+      }
+
+      function renderPresets() {
+        const listEl = document.getElementById('preset-list');
+        const currentPresets = presets[activeTab] || [];
+
+        if (currentPresets.length === 0) {
+          listEl.innerHTML = `<span class="text-xs text-slate-500 py-1">등록된 프리셋이 없습니다. '프리셋 편집'을 눌러 자주 쓰는 규격을 추가해보세요.</span>`;
+          return;
+        }
+
+        listEl.innerHTML = currentPresets.map((item, idx) => {
+          const active = isPresetSelected(item.values);
+          if (isPresetEditMode) {
+            return `
+              <div class="inline-flex items-center rounded-lg border border-amber-500/40 bg-[#162032] overflow-hidden">
+                <button type="button" data-preset-idx="${idx}" class="preset-rename-btn px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700/70 transition-colors" title="클릭하여 이름 수정">
+                  ${escapeHtml(item.label)}
+                </button>
+                <button type="button" data-delete-idx="${idx}" class="preset-delete-btn px-2 py-1.5 text-xs font-bold text-rose-400 hover:bg-rose-950/80 hover:text-rose-300 border-l border-slate-700 transition-colors" title="프리셋 삭제">
+                  ×
+                </button>
+              </div>
+            `;
+          } else {
+            return `
+              <button type="button" data-preset-idx="${idx}" class="preset-apply-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${active ? 'bg-blue-600/20 border-blue-500 text-blue-300 shadow-sm' : 'bg-[#162032] border-slate-700/80 text-slate-300 hover:border-slate-500 hover:text-white'}">
+                ${escapeHtml(item.label)}
+              </button>
+            `;
+          }
+        }).join('');
+
+        // 일반 모드: 프리셋 클릭 시 치수 적용
+        listEl.querySelectorAll('.preset-apply-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.presetIdx);
+            const target = presets[activeTab][idx];
+            if (!target) return;
+            Object.assign(formState[activeTab], target.values);
+            renderInputs();
+            renderPresets();
+            calculateAndRenderResult();
+          });
+        });
+
+        // 편집 모드: 이름 클릭 시 상단 입력칸의 텍스트로 이름 수정 또는 치수 불러오기
+        listEl.querySelectorAll('.preset-rename-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.presetIdx);
+            const target = presets[activeTab][idx];
+            if (!target) return;
+
+            const nameInput = document.getElementById('new-preset-label');
+            const customName = nameInput.value.trim();
+            if (customName) {
+              target.label = customName;
+              nameInput.value = '';
+              savePresets();
+              renderPresets();
+              showToast(`프리셋 이름이 '${customName}'(으)로 수정되었습니다.`, 'success');
+            } else {
+              // 이름 입력칸이 비어있으면 해당 프리셋 치수를 불러오고 이름 수정 안내
+              Object.assign(formState[activeTab], target.values);
+              nameInput.value = target.label;
+              nameInput.focus();
+              renderInputs();
+              calculateAndRenderResult();
+              showToast('위 입력란에서 이름을 고친 뒤 해당 프리셋을 다시 누르면 이름이 변경됩니다.', 'info');
+            }
+          });
+        });
+
+        // 편집 모드: 삭제 버튼
+        listEl.querySelectorAll('.preset-delete-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.deleteIdx);
+            const removed = presets[activeTab].splice(idx, 1);
+            savePresets();
+            renderPresets();
+            if (removed.length) {
+              showToast(`'${removed[0].label}' 프리셋이 삭제되었습니다.`, 'warning');
+            }
+          });
+        });
+      }
+
+      // =========================================================================
+      // 6. 자재별 중량 계산 공식 및 결과 렌더링
+      // =========================================================================
+      function calculateAndRenderResult() {
+        const s = formState[activeTab];
+        const qty = Math.max(1, Math.floor(s.qty || 1));
+        const pricePerKg = Math.max(0, s.price || 0);
+
+        let unitWeight = 0;       // kg/m (철판은 kg/매)
+        let pieceWeight = 0;      // 1본(1매)당 중량 kg
+        let totalWeight = 0;      // 총 중량 kg
+        let specText = '';        // 규격 문자열
+        let lengthText = '';      // 길이 문자열
+        let formulaText = '';     // 하단 공식 표시
+        let metricsHtml = '';     // 중간 4칸 세부 지표 HTML
+        let unitWeightDisplay = '';
+
+        if (activeTab === 'rect') {
+          const { a, b, t, len } = s;
+          // KS D 3568 표준 단위중량: W = 0.0157 * t * (A + B - 3.287 * t)
+          unitWeight = Math.max(0, 0.0157 * t * (a + b - 3.287 * t));
+          pieceWeight = unitWeight * len;
+          totalWeight = pieceWeight * qty;
+
+          const pricePerMeter = Math.round(unitWeight * pricePerKg);
+          const pricePerPiece = Math.round(pieceWeight * pricePerKg);
+
+          specText = `${a}×${b}×${t}T`;
+          lengthText = `${len}m`;
+          unitWeightDisplay = `${unitWeight.toFixed(2)} kg/m`;
+          formulaText = `W = 0.0157 × ${t} × (${a} + ${b} - 3.287 × ${t}) = ${unitWeight.toFixed(2)} kg/m`;
+
+          metricsHtml = `
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">단위중량 (KS 표준)</div>
+              <div class="text-lg font-bold text-white">${unitWeight.toFixed(2)} kg/m</div>
+            </div>
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">1본당 중량 (${len}m)</div>
+              <div class="text-lg font-bold text-white">${pieceWeight.toFixed(2)} kg</div>
+            </div>
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">1M당 단가</div>
+              <div class="text-lg font-bold ${pricePerKg > 0 ? 'text-emerald-400' : 'text-slate-300'}">${pricePerMeter.toLocaleString('ko-KR')} 원</div>
+            </div>
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">1본당 단가 (${len}m)</div>
+              <div class="text-lg font-bold ${pricePerKg > 0 ? 'text-emerald-400' : 'text-slate-300'}">${pricePerPiece.toLocaleString('ko-KR')} 원</div>
+            </div>
+          `;
+        } else if (activeTab === 'channel') {
+          const { h, b, c, t, len } = s;
+          // C형강/ㄷ형강 KS 표준 근사식: W = 0.00785 * t * (H + 2*B + 2*C - 4*t)
+          const rawDev = c > 0 ? (h + 2 * b + 2 * c - 4 * t) : (h + 2 * b - 2 * t);
+          unitWeight = Math.max(0, 0.00785 * t * rawDev);
+          pieceWeight = unitWeight * len;
+          totalWeight = pieceWeight * qty;
+
+          const pricePerMeter = Math.round(unitWeight * pricePerKg);
+          const pricePerPiece = Math.round(pieceWeight * pricePerKg);
+
+          const typePrefix = c > 0 ? 'C형강' : 'ㄷ형강';
+          specText = c > 0 ? `${h}×${b}×${c}×${t}T` : `${h}×${b}×${t}T`;
+          lengthText = `${len}m`;
+          unitWeightDisplay = `${unitWeight.toFixed(2)} kg/m`;
+          formulaText = c > 0
+            ? `W = 0.00785 × ${t} × (${h} + 2×${b} + 2×${c} - 4×${t}) = ${unitWeight.toFixed(2)} kg/m`
+            : `W = 0.00785 × ${t} × (${h} + 2×${b} - 2×${t}) = ${unitWeight.toFixed(2)} kg/m`;
+
+          metricsHtml = `
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">단위중량 (${typePrefix})</div>
+              <div class="text-lg font-bold text-white">${unitWeight.toFixed(2)} kg/m</div>
+            </div>
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">1본당 중량 (${len}m)</div>
+              <div class="text-lg font-bold text-white">${pieceWeight.toFixed(2)} kg</div>
+            </div>
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">1M당 단가</div>
+              <div class="text-lg font-bold ${pricePerKg > 0 ? 'text-emerald-400' : 'text-slate-300'}">${pricePerMeter.toLocaleString('ko-KR')} 원</div>
+            </div>
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">1본당 단가 (${len}m)</div>
+              <div class="text-lg font-bold ${pricePerKg > 0 ? 'text-emerald-400' : 'text-slate-300'}">${pricePerPiece.toLocaleString('ko-KR')} 원</div>
+            </div>
+          `;
+        } else if (activeTab === 'pipe') {
+          const { d, t, len } = s;
+          // 원형 탄소강관 공식: W = 0.02466 * t * (D - t)
+          unitWeight = Math.max(0, 0.02466 * t * (d - t));
+          pieceWeight = unitWeight * len;
+          totalWeight = pieceWeight * qty;
+
+          const pricePerMeter = Math.round(unitWeight * pricePerKg);
+          const pricePerPiece = Math.round(pieceWeight * pricePerKg);
+
+          specText = `Ø${d}×${t}T`;
+          lengthText = `${len}m`;
+          unitWeightDisplay = `${unitWeight.toFixed(2)} kg/m`;
+          formulaText = `W = 0.02466 × ${t} × (${d} - ${t}) = ${unitWeight.toFixed(2)} kg/m`;
+
+          metricsHtml = `
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">단위중량 (KS 표준)</div>
+              <div class="text-lg font-bold text-white">${unitWeight.toFixed(2)} kg/m</div>
+            </div>
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">1본당 중량 (${len}m)</div>
+              <div class="text-lg font-bold text-white">${pieceWeight.toFixed(2)} kg</div>
+            </div>
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">1M당 단가</div>
+              <div class="text-lg font-bold ${pricePerKg > 0 ? 'text-emerald-400' : 'text-slate-300'}">${pricePerMeter.toLocaleString('ko-KR')} 원</div>
+            </div>
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">1본당 단가 (${len}m)</div>
+              <div class="text-lg font-bold ${pricePerKg > 0 ? 'text-emerald-400' : 'text-slate-300'}">${pricePerPiece.toLocaleString('ko-KR')} 원</div>
+            </div>
+          `;
+        } else if (activeTab === 'plate') {
+          const { w, l, t } = s;
+          // 철판/평철 공식: W = W(mm) * L(mm) * t(mm) * 7.85 / 1,000,000 (kg)
+          pieceWeight = Math.max(0, (w * l * t * 7.85) / 1000000);
+          unitWeight = pieceWeight;
+          totalWeight = pieceWeight * qty;
+
+          const unitAreaWeight = t * 7.85; // kg/m²
+          const pricePerSqm = Math.round(unitAreaWeight * pricePerKg);
+          const pricePerPiece = Math.round(pieceWeight * pricePerKg);
+
+          specText = `${w}×${l}×${t}T`;
+          lengthText = `${l}mm`;
+          unitWeightDisplay = `${pieceWeight.toFixed(2)} kg/매`;
+          formulaText = `W = (${w} × ${l} × ${t} × 7.85) ÷ 1,000,000 = ${pieceWeight.toFixed(2)} kg/매`;
+
+          metricsHtml = `
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">단위면적 중량</div>
+              <div class="text-lg font-bold text-white">${unitAreaWeight.toFixed(2)} kg/m²</div>
+            </div>
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">1매당 중량</div>
+              <div class="text-lg font-bold text-white">${pieceWeight.toFixed(2)} kg</div>
+            </div>
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">1m²당 단가</div>
+              <div class="text-lg font-bold ${pricePerKg > 0 ? 'text-emerald-400' : 'text-slate-300'}">${pricePerSqm.toLocaleString('ko-KR')} 원</div>
+            </div>
+            <div class="bg-[#162032] border border-slate-800 rounded-xl p-3.5">
+              <div class="text-xs text-slate-400 mb-1">1매당 단가</div>
+              <div class="text-lg font-bold ${pricePerKg > 0 ? 'text-emerald-400' : 'text-slate-300'}">${pricePerPiece.toLocaleString('ko-KR')} 원</div>
+            </div>
+          `;
+        }
+
+        const totalPrice = Math.round(totalWeight * pricePerKg);
+        const unitLabel = TAB_CONFIG[activeTab].unitLabel;
+
+        // UI 업데이트
+        document.getElementById('result-spec-badge').textContent = `${TAB_CONFIG[activeTab].categoryName} · ${specText}`;
+        document.getElementById('result-total-label').textContent = `총 중량 (${qty}${unitLabel} 기준)`;
+        document.getElementById('result-total-kg').textContent = `${totalWeight.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg`;
+        document.getElementById('result-total-ton').textContent = `${(totalWeight / 1000).toFixed(4)} ton`;
+
+        const priceBox = document.getElementById('result-price-box');
+        if (pricePerKg > 0) {
+          priceBox.classList.remove('hidden');
+          document.getElementById('result-total-price').textContent = `${totalPrice.toLocaleString('ko-KR')} 원`;
+          document.getElementById('result-unit-price-note').textContent = `단가: ${pricePerKg.toLocaleString('ko-KR')} 원/kg`;
+        } else {
+          priceBox.classList.add('hidden');
+        }
+
+        document.getElementById('result-metrics-grid').innerHTML = metricsHtml;
+        document.getElementById('result-formula-text').textContent = formulaText;
+
+        lastCalculated = {
+          category: TAB_CONFIG[activeTab].categoryName,
+          spec: specText,
+          lengthText,
+          unitWeightDisplay,
+          qty,
+          unitLabel,
+          totalWeight,
+          pricePerKg,
+          totalPrice
+        };
+      }
+
+      // =========================================================================
+      // 7. 통합 물량 산출표 (BOM) 관리
+      // =========================================================================
+      function renderBomTable() {
+        const tbody = document.getElementById('bom-tbody');
+        const tfoot = document.getElementById('bom-tfoot');
+        document.getElementById('bom-count-badge').textContent = `${bomList.length}건`;
+
+        if (bomList.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="9" class="py-10 text-center text-slate-500 text-sm">
+                아직 추가된 자재가 없습니다. 위에서 치수를 입력하고 <strong>'+ 물량 산출표에 추가'</strong> 버튼을 눌러주세요.
+              </td>
+            </tr>
+          `;
+          tfoot.classList.add('hidden');
+          return;
+        }
+
+        let sumQty = 0;
+        let sumWeight = 0;
+        let sumPrice = 0;
+
+        tbody.innerHTML = bomList.map((item, index) => {
+          sumQty += item.qty;
+          sumWeight += item.totalWeight;
+          sumPrice += item.totalPrice;
+
+          return `
+            <tr class="hover:bg-[#162032]/60 transition-colors">
+              <td class="py-3 px-4 text-slate-400 font-mono text-xs">${index + 1}</td>
+              <td class="py-3 px-4 font-semibold text-slate-200 whitespace-nowrap">${escapeHtml(item.category)}</td>
+              <td class="py-3 px-4 font-bold text-blue-300 whitespace-nowrap">${escapeHtml(item.spec)}</td>
+              <td class="py-3 px-4 text-right text-slate-300 whitespace-nowrap">${escapeHtml(item.lengthText)}</td>
+              <td class="py-3 px-4 text-right text-slate-300 whitespace-nowrap">${escapeHtml(item.unitWeightDisplay)}</td>
+              <td class="py-3 px-4 text-right font-semibold text-white whitespace-nowrap">${item.qty.toLocaleString('ko-KR')}${item.unitLabel}</td>
+              <td class="py-3 px-4 text-right font-bold text-white whitespace-nowrap">${item.totalWeight.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg</td>
+              <td class="py-3 px-4 text-right font-semibold text-emerald-400 whitespace-nowrap">${item.totalPrice > 0 ? item.totalPrice.toLocaleString('ko-KR') + ' 원' : '-'}</td>
+              <td class="py-3 px-4 text-center">
+                <button type="button" data-bom-del="${index}" class="bom-del-btn text-slate-500 hover:text-rose-400 p-1 rounded-lg hover:bg-rose-950/40 transition-colors" title="행 삭제">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        tfoot.classList.remove('hidden');
+        document.getElementById('bom-total-qty').textContent = `${sumQty.toLocaleString('ko-KR')} 개`;
+        document.getElementById('bom-total-kg').textContent = `${sumWeight.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg`;
+        document.getElementById('bom-total-ton').textContent = `(${(sumWeight / 1000).toFixed(4)} ton)`;
+        document.getElementById('bom-total-price').textContent = sumPrice > 0 ? `${sumPrice.toLocaleString('ko-KR')} 원` : '-';
+
+        tbody.querySelectorAll('.bom-del-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.bomDel);
+            bomList.splice(idx, 1);
+            saveBom();
+            renderBomTable();
+            showToast('항목이 산출표에서 삭제되었습니다.', 'warning');
+          });
+        });
+      }
+
+      // =========================================================================
+      // 8. 이벤트 핸들러 초기화
+      // =========================================================================
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // 탭 전환
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.dataset.tab;
+
+          document.querySelectorAll('.tab-btn').forEach(b => {
+            const isSelected = b.dataset.tab === activeTab;
+            if (isSelected) {
+              b.className = 'tab-btn group rounded-xl px-4 py-3.5 text-center transition-all border bg-blue-950/40 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.15)]';
+              b.children[0].className = 'text-sm sm:text-base font-bold text-blue-400 group-hover:text-blue-300';
+              b.children[1].className = 'text-xs text-blue-300/80 mt-0.5';
+            } else {
+              b.className = 'tab-btn group rounded-xl px-4 py-3.5 text-center transition-all border bg-[#111827] border-slate-800 hover:border-slate-700 hover:bg-[#162032]';
+              b.children[0].className = 'text-sm sm:text-base font-bold text-slate-300 group-hover:text-white';
+              b.children[1].className = 'text-xs text-slate-500 mt-0.5';
+            }
+          });
+
+          renderPresets();
+          renderInputs();
+          calculateAndRenderResult();
+        });
+      });
+
+      // 프리셋 편집 토글
+      document.getElementById('toggle-preset-edit-btn').addEventListener('click', () => {
+        isPresetEditMode = !isPresetEditMode;
+        const panel = document.getElementById('preset-editor-panel');
+        const btnText = document.getElementById('preset-edit-btn-text');
+        const toggleBtn = document.getElementById('toggle-preset-edit-btn');
+
+        if (isPresetEditMode) {
+          panel.classList.remove('hidden');
+          btnText.textContent = '편집 완료';
+          toggleBtn.classList.add('border-blue-500', 'text-blue-300', 'bg-blue-950/40');
+        } else {
+          panel.classList.add('hidden');
+          btnText.textContent = '프리셋 편집';
+          toggleBtn.classList.remove('border-blue-500', 'text-blue-300', 'bg-blue-950/40');
+        }
+        renderPresets();
+      });
+
+      // 현재 치수 프리셋 추가
+      document.getElementById('add-current-preset-btn').addEventListener('click', () => {
+        const state = formState[activeTab];
+        const nameInput = document.getElementById('new-preset-label');
+        const label = nameInput.value.trim() || generateAutoPresetLabel(activeTab, state);
+
+        let valuesToSave = {};
+        if (activeTab === 'rect') valuesToSave = { a: state.a, b: state.b, t: state.t };
+        if (activeTab === 'channel') valuesToSave = { h: state.h, b: state.b, c: state.c, t: state.t };
+        if (activeTab === 'pipe') valuesToSave = { d: state.d, t: state.t };
+        if (activeTab === 'plate') valuesToSave = { w: state.w, l: state.l, t: state.t };
+
+        presets[activeTab].push({ label, values: valuesToSave });
+        savePresets();
+        nameInput.value = '';
+        renderPresets();
+        showToast(`'${label}' 프리셋이 추가되었습니다.`, 'success');
+      });
+
+      // 프리셋 기본값 복원
+      document.getElementById('reset-presets-btn').addEventListener('click', () => {
+        presets[activeTab] = JSON.parse(JSON.stringify(DEFAULT_PRESETS[activeTab]));
+        savePresets();
+        renderPresets();
+        showToast('현재 자재의 프리셋이 기본값으로 복원되었습니다.', 'info');
+      });
+
+      // 물량 산출표에 추가
+      document.getElementById('add-bom-btn').addEventListener('click', () => {
+        if (!lastCalculated || lastCalculated.totalWeight <= 0) {
+          showToast('올바른 치수를 입력해주세요 (중량이 0보다 커야 합니다).', 'warning');
+          return;
+        }
+        bomList.push({ ...lastCalculated });
+        saveBom();
+        renderBomTable();
+        showToast(`${lastCalculated.category} (${lastCalculated.spec}) 항목이 추가되었습니다.`, 'success');
+      });
+
+      // 발주 텍스트 클립보드 복사 (execCommand 사용)
+      document.getElementById('copy-bom-btn').addEventListener('click', () => {
+        if (bomList.length === 0) {
+          showToast('복사할 물량 산출표 내역이 없습니다.', 'warning');
+          return;
+        }
+
+        let totalKg = 0;
+        let totalPrice = 0;
+        const lines = ['[철강 자재 발주 내역서]'];
+
+        bomList.forEach((item, idx) => {
+          totalKg += item.totalWeight;
+          totalPrice += item.totalPrice;
+          const priceStr = item.totalPrice > 0 ? ` / ${item.totalPrice.toLocaleString('ko-KR')}원` : '';
+          lines.push(`${idx + 1}. ${item.category} | ${item.spec} | L=${item.lengthText} | ${item.qty}${item.unitLabel} | ${item.totalWeight.toFixed(2)}kg${priceStr}`);
+        });
+
+        lines.push('----------------------------------------');
+        lines.push(`총 중량: ${totalKg.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg (${(totalKg / 1000).toFixed(4)} ton)`);
+        if (totalPrice > 0) {
+          lines.push(`총 예상 금액: ${totalPrice.toLocaleString('ko-KR')} 원`);
+        }
+
+        const textArea = document.createElement('textarea');
+        textArea.value = lines.join('\n');
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-9999px';
+        document.body.appendChild(textArea);
+        textArea.select();
+        try {
+          document.execCommand('copy');
+          showToast('발주 텍스트가 클립보드에 복사되었습니다.', 'success');
+        } catch (err) {
+          showToast('클립보드 복사에 실패했습니다.', 'warning');
+        }
+        document.body.removeChild(textArea);
+      });
+
+      // CSV 다운로드 (UTF-8 BOM 포함)
+      document.getElementById('download-csv-btn').addEventListener('click', () => {
+        if (bomList.length === 0) {
+          showToast('다운로드할 물량 산출표 내역이 없습니다.', 'warning');
+          return;
+        }
+
+        const headers = ['No', '자재구분', '규격(mm)', '길이', '단위중량', '수량', '단위', '총중량(kg)', 'kg당단가(원)', '예상금액(원)'];
+        const rows = bomList.map((item, idx) => [
+          idx + 1,
+          item.category,
+          item.spec,
+          item.lengthText,
+          item.unitWeightDisplay,
+          item.qty,
+          item.unitLabel,
+          item.totalWeight.toFixed(2),
+          item.pricePerKg,
+          item.totalPrice
+        ]);
+
+        const csvContent = '\uFEFF' + [headers, ...rows]
+          .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+          .join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const today = new Date().toISOString().slice(0, 10);
+        link.href = url;
+        link.download = `철강_물량산출표_${today}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast('CSV 파일이 다운로드되었습니다.', 'success');
+      });
+
+      // 목록 비우기 (2단계 확인 버튼 방식 - confirm 미사용)
+      let clearConfirmTimer = null;
+      const clearBtn = document.getElementById('clear-bom-btn');
+      clearBtn.addEventListener('click', () => {
+        if (bomList.length === 0) {
+          showToast('이미 목록이 비어 있습니다.', 'info');
+          return;
+        }
+
+        if (clearBtn.dataset.confirming === 'true') {
+          bomList = [];
+          saveBom();
+          renderBomTable();
+          clearBtn.dataset.confirming = 'false';
+          clearBtn.querySelector('span').textContent = '목록 비우기';
+          clearTimeout(clearConfirmTimer);
+          showToast('물량 산출표 목록을 모두 비웠습니다.', 'warning');
+        } else {
+          clearBtn.dataset.confirming = 'true';
+          clearBtn.querySelector('span').textContent = '한 번 더 클릭 시 삭제';
+          showToast('정말 모두 비우시려면 버튼을 한 번 더 눌러주세요.', 'warning');
+          clearConfirmTimer = setTimeout(() => {
+            clearBtn.dataset.confirming = 'false';
+            clearBtn.querySelector('span').textContent = '목록 비우기';
+          }, 3000);
+        }
+      });
+
+      // 초기 렌더링 실행
+      renderPresets();
+      renderInputs();
+      calculateAndRenderResult();
+      renderBomTable();
+    })();
+  </script>
+</body>
+</html>
