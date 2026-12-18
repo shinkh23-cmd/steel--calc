@@ -59,6 +59,21 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #475569;
     }
+    .preset-dragging {
+      opacity: 0.92;
+      transform: scale(1.04);
+      box-shadow: 0 10px 25px rgba(59, 130, 246, 0.28);
+      z-index: 40;
+      cursor: grabbing;
+    }
+    .preset-drop-target {
+      outline: 2px dashed #60a5fa;
+      outline-offset: 2px;
+    }
+    .preset-hold-ready {
+      border-color: #f59e0b !important;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-blue-500 selection:text-white pb-16">
@@ -539,7 +554,7 @@
         return Object.keys(presetValues).every(k => Number(current[k]) === Number(presetValues[k]));
       }
 
-      function renderPresets() {
+  function renderPresets() {
         const listEl = document.getElementById('preset-list');
         const currentPresets = presets[activeTab] || [];
 
@@ -552,8 +567,8 @@
           const active = isPresetSelected(item.values);
           if (isPresetEditMode) {
             return `
-              <div class="inline-flex items-center rounded-lg border border-amber-500/40 bg-[#162032] overflow-hidden">
-                <button type="button" data-preset-idx="${idx}" class="preset-rename-btn px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700/70 transition-colors" title="클릭하여 이름 수정">
+              <div data-preset-card="${idx}" class="preset-edit-card inline-flex items-center rounded-lg border border-amber-500/40 bg-[#162032] overflow-hidden select-none touch-none transition-transform">
+                <button type="button" data-preset-idx="${idx}" class="preset-rename-btn px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700/70 transition-colors cursor-grab active:cursor-grabbing" title="길게 눌러 순서 이동 · 클릭해 이름 수정">
                   ${escapeHtml(item.label)}
                 </button>
                 <button type="button" data-delete-idx="${idx}" class="preset-delete-btn px-2 py-1.5 text-xs font-bold text-rose-400 hover:bg-rose-950/80 hover:text-rose-300 border-l border-slate-700 transition-colors" title="프리셋 삭제">
@@ -561,13 +576,12 @@
                 </button>
               </div>
             `;
-          } else {
-            return `
-              <button type="button" data-preset-idx="${idx}" class="preset-apply-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${active ? 'bg-blue-600/20 border-blue-500 text-blue-300 shadow-sm' : 'bg-[#162032] border-slate-700/80 text-slate-300 hover:border-slate-500 hover:text-white'}">
-                ${escapeHtml(item.label)}
-              </button>
-            `;
           }
+          return `
+            <button type="button" data-preset-idx="${idx}" class="preset-apply-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${active ? 'bg-blue-600/20 border-blue-500 text-blue-300 shadow-sm' : 'bg-[#162032] border-slate-700/80 text-slate-300 hover:border-slate-500 hover:text-white'}">
+              ${escapeHtml(item.label)}
+            </button>
+          `;
         }).join('');
 
         // 일반 모드: 프리셋 클릭 시 치수 적용
@@ -583,11 +597,142 @@
           });
         });
 
-        // 편집 모드: 이름 클릭 시 상단 입력칸의 텍스트로 이름 수정 또는 치수 불러오기
-        listEl.querySelectorAll('.preset-rename-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const idx = Number(btn.dataset.presetIdx);
-            const target = presets[activeTab][idx];
+        if (!isPresetEditMode) return;
+
+        // 편집 모드: 삭제 버튼
+        listEl.querySelectorAll('.preset-delete-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const idx = Number(btn.dataset.deleteIdx);
+            const removed = presets[activeTab].splice(idx, 1);
+            savePresets();
+            renderPresets();
+            if (removed.length) {
+              showToast(`'${removed[0].label}' 프리셋이 삭제되었습니다.`, 'warning');
+            }
+          });
+        });
+
+        // 편집 모드: 꾹 눌러서 옆으로 이동 (마우스 & 터치 공통)
+        const HOLD_MS = 220;
+        const MOVE_CANCEL_PX = 8;
+
+        listEl.querySelectorAll('.preset-edit-card').forEach(card => {
+          const renameBtn = card.querySelector('.preset-rename-btn');
+          const fromIdx = Number(card.dataset.presetCard);
+
+          let holdTimer = null;
+          let isDragging = false;
+          let suppressClick = false;
+          let startX = 0;
+          let startY = 0;
+          let targetIdx = fromIdx;
+
+          const clearDropHighlights = () => {
+            listEl.querySelectorAll('.preset-drop-target').forEach(el => {
+              el.classList.remove('preset-drop-target');
+            });
+          };
+
+          const findTargetIndex = (clientX, clientY) => {
+            const cards = Array.from(listEl.querySelectorAll('.preset-edit-card'));
+            for (const c of cards) {
+              const r = c.getBoundingClientRect();
+              const withinY = clientY >= r.top - 24 && clientY <= r.bottom + 24;
+              if (withinY && clientX >= r.left && clientX <= r.right) {
+                return Number(c.dataset.presetCard);
+              }
+            }
+            // 가로 행 기준 가장 가까운 카드 판정
+            let closestIdx = fromIdx;
+            let minDist = Infinity;
+            for (const c of cards) {
+              const r = c.getBoundingClientRect();
+              const centerX = r.left + r.width / 2;
+              const centerY = r.top + r.height / 2;
+              const dist = Math.hypot(clientX - centerX, clientY - centerY);
+              if (dist < minDist) {
+                minDist = dist;
+                closestIdx = Number(c.dataset.presetCard);
+              }
+            }
+            return closestIdx;
+          };
+
+          const onPointerMove = (moveEvent) => {
+            const dx = moveEvent.clientX - startX;
+            const dy = moveEvent.clientY - startY;
+
+            if (!isDragging) {
+              if (Math.hypot(dx, dy) > MOVE_CANCEL_PX) {
+                clearTimeout(holdTimer);
+                card.classList.remove('preset-hold-ready');
+              }
+              return;
+            }
+
+            moveEvent.preventDefault();
+            card.style.transform = `translate3d(${dx}px, ${dy * 0.25}px, 0) scale(1.04)`;
+
+            targetIdx = findTargetIndex(moveEvent.clientX, moveEvent.clientY);
+            clearDropHighlights();
+            const targetCard = listEl.querySelector(`.preset-edit-card[data-preset-card="${targetIdx}"]`);
+            if (targetCard && targetIdx !== fromIdx) {
+              targetCard.classList.add('preset-drop-target');
+            }
+          };
+
+          const cleanupPointer = () => {
+            clearTimeout(holdTimer);
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('pointercancel', onPointerUp);
+            card.classList.remove('preset-hold-ready', 'preset-dragging');
+            card.style.transform = '';
+            clearDropHighlights();
+          };
+
+          const onPointerUp = () => {
+            const wasDragging = isDragging;
+            cleanupPointer();
+
+            if (wasDragging) {
+              suppressClick = true;
+              if (targetIdx !== fromIdx) {
+                const list = presets[activeTab];
+                const [moved] = list.splice(fromIdx, 1);
+                list.splice(targetIdx, 0, moved);
+                savePresets();
+                showToast(`'${moved.label}' 순서가 변경되었습니다.`, 'success');
+              }
+              renderPresets();
+              setTimeout(() => { suppressClick = false; }, 0);
+            }
+          };
+
+          renameBtn.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            startX = e.clientX;
+            startY = e.clientY;
+            targetIdx = fromIdx;
+
+            holdTimer = setTimeout(() => {
+              isDragging = true;
+              card.classList.remove('preset-hold-ready');
+              card.classList.add('preset-dragging');
+              showToast('좌우로 끌어 원하는 위치에서 놓으세요.', 'info');
+            }, HOLD_MS);
+
+            card.classList.add('preset-hold-ready');
+            window.addEventListener('pointermove', onPointerMove, { passive: false });
+            window.addEventListener('pointerup', onPointerUp);
+            window.addEventListener('pointercancel', onPointerUp);
+          });
+
+          // 짧게 클릭한 경우에만 기존 이름 수정 동작 실행
+          renameBtn.addEventListener('click', () => {
+            if (suppressClick) return;
+            const target = presets[activeTab][fromIdx];
             if (!target) return;
 
             const nameInput = document.getElementById('new-preset-label');
@@ -599,26 +744,12 @@
               renderPresets();
               showToast(`프리셋 이름이 '${customName}'(으)로 수정되었습니다.`, 'success');
             } else {
-              // 이름 입력칸이 비어있으면 해당 프리셋 치수를 불러오고 이름 수정 안내
               Object.assign(formState[activeTab], target.values);
               nameInput.value = target.label;
               nameInput.focus();
               renderInputs();
               calculateAndRenderResult();
               showToast('위 입력란에서 이름을 고친 뒤 해당 프리셋을 다시 누르면 이름이 변경됩니다.', 'info');
-            }
-          });
-        });
-
-        // 편집 모드: 삭제 버튼
-        listEl.querySelectorAll('.preset-delete-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const idx = Number(btn.dataset.deleteIdx);
-            const removed = presets[activeTab].splice(idx, 1);
-            savePresets();
-            renderPresets();
-            if (removed.length) {
-              showToast(`'${removed[0].label}' 프리셋이 삭제되었습니다.`, 'warning');
             }
           });
         });
